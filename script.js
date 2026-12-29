@@ -16,6 +16,8 @@
   const pauseOverlay = document.getElementById("pause-overlay");
   const resumeButton = document.getElementById("resume-button");
   const gameShell = document.querySelector(".game-shell");
+  const columnSumValues = Array.from(document.querySelectorAll("[data-column-sum]"));
+  const columnSumCards = Array.from(document.querySelectorAll(".column-total"));
 
   const GAME_STATE = Object.freeze({
     START: "START",
@@ -177,6 +179,19 @@
     const totals = sums();
     return totals.rows.every((sum) => sum === TARGET) &&
       totals.columns.every((sum) => sum === TARGET);
+  }
+
+  function updateColumnTotals(columns) {
+    columns.forEach((total, index) => {
+      const value = columnSumValues[index];
+      const card = columnSumCards[index];
+      if (!value || !card) {
+        throw new Error(`Missing display for abacus column ${index + 1}`);
+      }
+      const displayedTotal = String(total);
+      if (value.textContent !== displayedTotal) value.textContent = displayedTotal;
+      card.classList.toggle("is-balanced", total === TARGET);
+    });
   }
 
   function chooseCell(row, col) {
@@ -764,6 +779,7 @@
 
   function drawTotals() {
     const totals = sums();
+    updateColumnTotals(totals.columns);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = "10px 'Courier New', monospace";

@@ -101,6 +101,15 @@ canvas { display: block; width: 100%; height: auto; cursor: grab; touch-action: 
 .pause-card p { margin: 0 0 21px; color: #aaa894; font-size: 12px; line-height: 1.6; }
 .pause-card button { min-height: 39px; padding: 0 15px; border: 1px solid rgba(207, 183, 120, .52); color: #eadba9; background: rgba(131, 146, 97, .16); font-family: var(--mono); font-size: 9px; letter-spacing: .1em; cursor: pointer; }
 .pause-card button:hover, .pause-card button:focus-visible { border-color: #e5ca82; background: rgba(131, 146, 97, .28); outline: none; }
+.column-totals { margin-top: 12px; }
+.column-totals-heading { display: flex; justify-content: space-between; margin: 0 2px 7px; color: #b7ad88; font-family: var(--mono); font-size: 8px; letter-spacing: .12em; }
+.column-totals-heading b { margin-left: 5px; color: #e0c779; font-weight: 400; }
+.column-total-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.column-total { display: flex; min-height: 39px; align-items: center; justify-content: space-between; gap: 4px; padding: 5px 9px; border: 1px solid rgba(197, 176, 115, .2); background: linear-gradient(110deg, rgba(96, 105, 74, .19), rgba(31, 43, 33, .45)); }
+.column-total > span { color: #a7a187; font-family: var(--mono); font-size: 7px; letter-spacing: .08em; }
+.column-total strong { color: #d3bd7e; font-family: var(--mono); font-size: 18px; font-weight: 400; line-height: 1; }
+.column-total.is-balanced { border-color: rgba(143, 184, 128, .48); background: linear-gradient(110deg, rgba(107, 145, 96, .24), rgba(31, 55, 37, .5)); }
+.column-total.is-balanced strong { color: #bada9f; }
 .board-footer { min-height: 39px; padding: 8px 4px 0; color: #a49e84; font-size: 8px; }
 .legend-bead, .legend-ring { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; vertical-align: 0; background: #90b08a; }
 .legend-ring { outline: 1px solid #dbc57d; outline-offset: 2px; background: transparent; }
@@ -128,6 +137,10 @@ canvas { display: block; width: 100%; height: auto; cursor: grab; touch-action: 
   .story-panel h1 { font-size: 52px; }
   .board-panel { padding: 9px; }
   .target-note { font-size: 7px; }
+  .column-total-grid { gap: 4px; }
+  .column-total { min-height: 35px; padding: 4px 6px; }
+  .column-total > span { font-size: 6px; letter-spacing: .04em; }
+  .column-total strong { font-size: 16px; }
   .board-footer { font-size: 7px; }
   .site-footer { font-size: 7px; letter-spacing: .07em; }
 }
