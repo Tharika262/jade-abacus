@@ -28,6 +28,10 @@
             <span>ENTER THE GARDEN</span><b>↗</b>
           </button>
           <p class="start-hint">RESTORE THE COUNT BEFORE DAWN</p>
+          <button id="advanced-start-button" class="advanced-start-button" type="button">
+            ENTER THE ADVANCED WARD <span>⚠</span>
+          </button>
+          <p class="advanced-hint">CRACKS BEGIN AT MOVE 4; COLLAPSE AT MOVE 13</p>
         </div>
 
         <div id="play-panel" hidden>
@@ -54,6 +58,10 @@
             <span class="message-icon">⌁</span>
             <span>Select a bead, then an adjacent bead to shift them.</span>
           </div>
+          <div id="hazard-status" class="hazard-status" data-hazard-state="inactive" role="status" aria-live="polite" hidden>
+            <span class="hazard-status-icon" aria-hidden="true">⚠</span>
+            <span id="hazard-status-text">COUNTERWEIGHTS STABLE</span>
+          </div>
         </div>
       </aside>
 
@@ -63,7 +71,7 @@
           <span class="target-note">ROW + COLUMN SEAL <b>10</b></span>
         </div>
         <div class="canvas-frame">
-          <canvas id="game-canvas" width="760" height="570" aria-label="Interactive four by four jade abacus with positive jade beads and negative stone blocks. Drag counters along a rod or rail, or click neighboring counters to swap them. In pair mode, select equal-magnitude counters with opposite polarity to form a bridge.">
+          <canvas id="game-canvas" width="760" height="570" aria-label="Interactive four by four jade abacus with positive jade beads and negative stone blocks. Drag counters along a rod or rail, or click neighboring counters to swap them. In pair mode, select equal-magnitude counters with opposite polarity to form a bridge. The advanced ward adds cracking stone counterweights that collapse after repeated moves.">
             Your browser does not support the HTML canvas element.
           </canvas>
           <div id="pause-overlay" class="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>

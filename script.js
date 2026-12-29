@@ -9,6 +9,7 @@
   const restartButton = document.getElementById("restart-button");
   const restartLabel = document.getElementById("restart-label");
   const startButton = document.getElementById("start-button");
+  const advancedStartButton = document.getElementById("advanced-start-button");
   const startPanel = document.getElementById("start-panel");
   const playPanel = document.getElementById("play-panel");
   const headerStatus = document.getElementById("header-status").querySelector("span");
@@ -25,6 +26,8 @@
   const ledgerStatus = document.getElementById("ledger-status");
   const ledgerStatusText = document.getElementById("ledger-status-text");
   const ledgerStatusIcon = ledgerStatus.querySelector(".ledger-status-icon");
+  const hazardStatus = document.getElementById("hazard-status");
+  const hazardStatusText = document.getElementById("hazard-status-text");
 
   const GAME_STATE = Object.freeze({
     START: "START",
@@ -40,6 +43,13 @@
     [GAME_STATE.GAME_OVER]: [GAME_STATE.PLAYING, GAME_STATE.START],
     [GAME_STATE.PAUSED]: [GAME_STATE.PLAYING]
   });
+  const HAZARD_STATE = Object.freeze({
+    STABLE: "stable",
+    CRACKING: "cracking",
+    CRITICAL: "critical",
+    BROKEN: "broken"
+  });
+  const HAZARD_TURNS = Object.freeze({ CRACKING: 4, CRITICAL: 9, BROKEN: 13 });
 
   const SIZE = 4;
   const TARGET = 10;
@@ -51,6 +61,8 @@
   const negativeColors = ["#8b657c", "#705169", "#9a7487", "#60465f", "#503b54"];
 
   let board = [];
+  let hazards = [];
+  let advancedMode = false;
   let selected = null;
   let pairSelection = null;
   let stablePairs = [];
@@ -58,6 +70,9 @@
   let drag = null;
   let movementAnimation = null;
   let animationFrame = null;
+  let hazardAnimationFrame = null;
+  let hazardAnimationStartedAt = null;
+  let hazardVisualProgress = 1;
   let ledgerProgress = 0;
   let ledgerUnlocked = false;
   let ledgerAnimationFrame = null;
@@ -76,15 +91,23 @@
     ];
   }
 
-  function preparePuzzle() {
+  function preparePuzzle(useAdvancedHazards) {
     clearMovementAnimation();
+    clearHazardAnimation();
+    advancedMode = useAdvancedHazards;
     board = makeSolvedBoard();
+    hazards = board.map((row) => row.map((value) =>
+      advancedMode && value === -4
+        ? { state: HAZARD_STATE.STABLE, turns: 0 }
+        : null
+    ));
     selected = null;
     pairSelection = null;
     stablePairs = [];
     pairMode = false;
     updatePairModeUi();
     updateBridgeCount();
+    updateHazardStatus();
     drag = null;
     canvas.style.cursor = "grab";
     moves = MAX_MOVES;
@@ -119,6 +142,9 @@
     const temporary = board[first[0]][first[1]];
     board[first[0]][first[1]] = board[second[0]][second[1]];
     board[second[0]][second[1]] = temporary;
+    const temporaryHazard = hazards[first[0]][first[1]];
+    hazards[first[0]][first[1]] = hazards[second[0]][second[1]];
+    hazards[second[0]][second[1]] = temporaryHazard;
     const remainingPairs = stablePairs.filter((pair) =>
       ![pair.first, pair.second].some((cell) =>
         (cell[0] === first[0] && cell[1] === first[1]) ||
@@ -157,6 +183,7 @@
     pairModeButton.hidden = gameState !== GAME_STATE.PLAYING;
     pauseButton.hidden = gameState !== GAME_STATE.PLAYING;
     pauseOverlay.hidden = gameState !== GAME_STATE.PAUSED;
+    hazardStatus.hidden = !advancedMode || gameState === GAME_STATE.START;
     if (gameState !== GAME_STATE.PLAYING) {
       pairMode = false;
       pairSelection = null;
@@ -179,7 +206,9 @@
       [GAME_STATE.PLAYING]: "Pair mode links equal-and-opposite blocks; move mode slides or swaps counters.",
       [GAME_STATE.PAUSED]: "The garden holds its breath. Your count will wait.",
       [GAME_STATE.LEVEL_COMPLETE]: "The lines are quiet. For now, the thing below cannot count you.",
-      [GAME_STATE.GAME_OVER]: "The count has found you. Try again and complete every stable bridge."
+      [GAME_STATE.GAME_OVER]: advancedMode
+        ? "The advanced ward has claimed the count. Reset and move before the counterweights fail."
+        : "The count has found you. Try again and complete every stable bridge."
     };
     const tone = gameState === GAME_STATE.LEVEL_COMPLETE ? "win" :
       gameState === GAME_STATE.GAME_OVER ? "loss" : undefined;
@@ -189,14 +218,24 @@
     if (gameState === GAME_STATE.PAUSED) resumeButton.focus();
   }
 
-  function startGame() {
-    preparePuzzle();
-    transitionTo(GAME_STATE.PLAYING);
+  function startGame(useAdvancedHazards) {
+    preparePuzzle(useAdvancedHazards);
+    transitionTo(
+      GAME_STATE.PLAYING,
+      advancedMode
+        ? "The advanced ward awakens. Counterweights fracture with each move."
+        : undefined
+    );
   }
 
   function restartGame() {
-    preparePuzzle();
-    transitionTo(GAME_STATE.PLAYING, "A new count begins. Restore every line to ten.");
+    preparePuzzle(advancedMode);
+    transitionTo(
+      GAME_STATE.PLAYING,
+      advancedMode
+        ? "The advanced ward resets. Keep the counterweights intact."
+        : "A new count begins. Restore every line to ten."
+    );
   }
 
   function pauseGame() {
@@ -261,6 +300,100 @@
   function updatePairModeUi() {
     pairModeButton.setAttribute("aria-pressed", String(pairMode));
     pairModeButton.classList.toggle("is-active", pairMode);
+  }
+
+  function updateHazardStatus() {
+    if (!advancedMode) {
+      hazardStatus.dataset.hazardState = "inactive";
+      hazardStatusText.textContent = "COUNTERWEIGHTS INACTIVE";
+      return;
+    }
+
+    let turns = 0;
+    let state = HAZARD_STATE.STABLE;
+    hazards.forEach((row) => row.forEach((hazard) => {
+      if (hazard && hazard.turns >= turns) {
+        turns = hazard.turns;
+        state = hazard.state;
+      }
+    }));
+
+    let text;
+    if (state === HAZARD_STATE.BROKEN) {
+      text = "COUNTERWEIGHT COLLAPSED — THE ADVANCED WARD HAS FAILED";
+    } else if (state === HAZARD_STATE.CRITICAL) {
+      text = `COUNTERWEIGHTS CRITICAL — COLLAPSE IN ${HAZARD_TURNS.BROKEN - turns} MOVES`;
+    } else if (state === HAZARD_STATE.CRACKING) {
+      text = `COUNTERWEIGHTS CRACKING — CRITICAL IN ${HAZARD_TURNS.CRITICAL - turns} MOVES`;
+    } else {
+      text = `COUNTERWEIGHTS STABLE — FIRST CRACKS IN ${HAZARD_TURNS.CRACKING - turns} MOVES`;
+    }
+
+    hazardStatus.dataset.hazardState = state;
+    hazardStatusText.textContent = text;
+  }
+
+  function advanceHazards() {
+    if (!advancedMode) return null;
+
+    let changed = false;
+    let collapsed = false;
+    let messageText = null;
+    hazards.forEach((row) => row.forEach((hazard) => {
+      if (!hazard || hazard.state === HAZARD_STATE.BROKEN) return;
+      hazard.turns += 1;
+      let nextState = HAZARD_STATE.STABLE;
+      if (hazard.turns >= HAZARD_TURNS.BROKEN) {
+        nextState = HAZARD_STATE.BROKEN;
+      } else if (hazard.turns >= HAZARD_TURNS.CRITICAL) {
+        nextState = HAZARD_STATE.CRITICAL;
+      } else if (hazard.turns >= HAZARD_TURNS.CRACKING) {
+        nextState = HAZARD_STATE.CRACKING;
+      }
+
+      if (nextState !== hazard.state) {
+        hazard.state = nextState;
+        changed = true;
+        if (nextState === HAZARD_STATE.CRACKING) {
+          messageText = "Hairline cracks spread across the stone counterweights.";
+        } else if (nextState === HAZARD_STATE.CRITICAL) {
+          messageText = "The counterweights groan; only four moves remain before collapse.";
+        } else if (nextState === HAZARD_STATE.BROKEN) {
+          messageText = "A stone counterweight collapses. The advanced ward is lost.";
+          collapsed = true;
+        }
+      }
+    }));
+
+    updateHazardStatus();
+    if (changed) startHazardCrackAnimation();
+    return { collapsed, message: messageText };
+  }
+
+  function startHazardCrackAnimation() {
+    if (hazardAnimationFrame !== null) cancelAnimationFrame(hazardAnimationFrame);
+    hazardAnimationStartedAt = null;
+    hazardVisualProgress = 0;
+    hazardAnimationFrame = requestAnimationFrame(stepHazardCrackAnimation);
+  }
+
+  function stepHazardCrackAnimation(timestamp) {
+    if (hazardAnimationStartedAt === null) hazardAnimationStartedAt = timestamp;
+    hazardVisualProgress = Math.min(1, (timestamp - hazardAnimationStartedAt) / 560);
+    draw();
+    if (hazardVisualProgress < 1) {
+      hazardAnimationFrame = requestAnimationFrame(stepHazardCrackAnimation);
+    } else {
+      hazardAnimationFrame = null;
+      hazardAnimationStartedAt = null;
+    }
+  }
+
+  function clearHazardAnimation() {
+    if (hazardAnimationFrame !== null) cancelAnimationFrame(hazardAnimationFrame);
+    hazardAnimationFrame = null;
+    hazardAnimationStartedAt = null;
+    hazardVisualProgress = 1;
   }
 
   function togglePairMode() {
@@ -425,23 +558,30 @@
   function applyMove(from, to, draggedPosition) {
     const fromValue = board[from[0]][from[1]];
     const toValue = board[to[0]][to[1]];
+    const fromHazard = hazards[from[0]][from[1]];
+    const toHazard = hazards[to[0]][to[1]];
     const bridgeBroken = swap(from, to);
+    const hazardResult = advanceHazards();
     selected = null;
     moves -= 1;
     updateLedgerLock();
     const fromPosition = draggedPosition || cellCenter(from);
     animateMovement([
-      { value: fromValue, from: fromPosition, to: cellCenter(to) },
-      { value: toValue, from: cellCenter(to), to: cellCenter(from) }
+      { value: fromValue, hazard: fromHazard, from: fromPosition, to: cellCenter(to) },
+      { value: toValue, hazard: toHazard, from: cellCenter(to), to: cellCenter(from) }
     ], [from, to]);
-    if (isSolved()) {
+    if (hazardResult && hazardResult.collapsed) {
+      transitionTo(GAME_STATE.GAME_OVER, hazardResult.message);
+    } else if (isSolved()) {
       transitionTo(GAME_STATE.LEVEL_COMPLETE);
     } else if (moves === 0) {
       transitionTo(GAME_STATE.GAME_OVER);
     } else {
-      updateStatus(bridgeBroken
-        ? "Moving a paired block broke its stable bridge."
-        : "The blocks shift. Something shifts with them.");
+      updateStatus(hazardResult && hazardResult.message
+        ? hazardResult.message
+        : bridgeBroken
+          ? "Moving a paired block broke its stable bridge."
+          : "The blocks shift. Something shifts with them.");
       draw();
     }
   }
@@ -1097,7 +1237,14 @@
         const x = BOARD.x + col * BOARD.cell + BOARD.cell / 2;
         const y = BOARD.y + row * BOARD.cell + BOARD.cell / 2;
         const isSelected = selected && selected[0] === row && selected[1] === col;
-        drawBead(x, y, Boolean(isSelected), board[row][col], isCellPaired([row, col]));
+        drawBead(
+          x,
+          y,
+          Boolean(isSelected),
+          board[row][col],
+          isCellPaired([row, col]),
+          hazards[row][col]
+        );
       }
     }
 
@@ -1105,7 +1252,7 @@
       movementAnimation.beads.forEach((bead) => {
         const x = bead.from.x + (bead.to.x - bead.from.x) * movementAnimation.progress;
         const y = bead.from.y + (bead.to.y - bead.from.y) * movementAnimation.progress;
-        drawBead(x, y, true, bead.value, false);
+        drawBead(x, y, true, bead.value, false, bead.hazard);
       });
     }
 
@@ -1125,7 +1272,8 @@
         drag.y,
         true,
         board[drag.from[0]][drag.from[1]],
-        isCellPaired(drag.from)
+        isCellPaired(drag.from),
+        hazards[drag.from[0]][drag.from[1]]
       );
     }
   }
@@ -1175,7 +1323,7 @@
     });
   }
 
-  function drawBead(x, y, isSelected, value, isPaired) {
+  function drawBead(x, y, isSelected, value, isPaired, hazard) {
     const magnitude = Math.abs(value);
     const positive = value > 0;
     const radius = 25 + magnitude * 1.25;
@@ -1244,6 +1392,77 @@
       ctx.fillStyle = "#e7d48e";
       ctx.fill();
     }
+    if (hazard) drawHazardCracks(x, y, radius, hazard);
+  }
+
+  function drawHazardCracks(x, y, radius, hazard) {
+    if (hazard.state === HAZARD_STATE.STABLE) {
+      ctx.beginPath();
+      ctx.moveTo(x + radius * .5, y - radius * .8);
+      ctx.lineTo(x + radius * .79, y - radius * .29);
+      ctx.lineTo(x + radius * .21, y - radius * .29);
+      ctx.closePath();
+      ctx.fillStyle = "#d8b274";
+      ctx.fill();
+      ctx.fillStyle = "#3e2d2b";
+      ctx.font = "bold 8px 'Courier New', monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("!", x + radius * .5, y - radius * .47);
+      return;
+    }
+
+    const cracks = [
+      [[-12, -18], [-3, -10], [-10, -2], [-2, 5], [-7, 17]],
+      [[7, -17], [1, -8], [10, -1], [4, 7], [12, 16]],
+      [[-3, -10], [4, -13], [9, -18]],
+      [[4, 7], [-2, 11], [1, 17]]
+    ];
+    const crackCount = hazard.state === HAZARD_STATE.CRACKING ? 1 :
+      hazard.state === HAZARD_STATE.CRITICAL ? 3 : cracks.length;
+    ctx.save();
+    ctx.strokeStyle = hazard.state === HAZARD_STATE.CRACKING
+      ? "rgba(240, 205, 154, .94)"
+      : hazard.state === HAZARD_STATE.CRITICAL
+        ? "rgba(244, 157, 117, .98)"
+        : "rgba(249, 124, 109, 1)";
+    ctx.lineWidth = hazard.state === HAZARD_STATE.BROKEN ? 2 : 1.6;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (let index = 0; index < crackCount; index += 1) {
+      drawCrackPath(x, y, cracks[index], hazardVisualProgress);
+    }
+    if (hazard.state === HAZARD_STATE.BROKEN) {
+      ctx.fillStyle = "rgba(20, 15, 20, .58)";
+      ctx.beginPath();
+      ctx.moveTo(x - radius * .74, y - radius * .35);
+      ctx.lineTo(x - radius * .18, y - radius * .55);
+      ctx.lineTo(x + radius * .25, y - radius * .1);
+      ctx.lineTo(x + radius * .72, y + radius * .02);
+      ctx.lineTo(x + radius * .3, y + radius * .28);
+      ctx.lineTo(x - radius * .24, y + radius * .13);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawCrackPath(x, y, points, progress) {
+    let remaining = progress * (points.length - 1);
+    if (remaining <= 0) return;
+    ctx.beginPath();
+    ctx.moveTo(x + points[0][0], y + points[0][1]);
+    for (let index = 0; index < points.length - 1 && remaining > 0; index += 1) {
+      const start = points[index];
+      const end = points[index + 1];
+      const segmentProgress = Math.min(1, remaining);
+      ctx.lineTo(
+        x + start[0] + (end[0] - start[0]) * segmentProgress,
+        y + start[1] + (end[1] - start[1]) * segmentProgress
+      );
+      remaining -= 1;
+    }
+    ctx.stroke();
   }
 
   function draw() {
@@ -1372,6 +1591,7 @@
       updateStatus("Slide at least one place along the same rod or rail.");
       animateMovement([{
         value: board[completedDrag.from[0]][completedDrag.from[1]],
+        hazard: hazards[completedDrag.from[0]][completedDrag.from[1]],
         from: { x: completedDrag.x, y: completedDrag.y },
         to: cellCenter(completedDrag.from)
       }], [completedDrag.from]);
@@ -1385,6 +1605,7 @@
     canvas.style.cursor = "grab";
     animateMovement([{
       value: board[canceledDrag.from[0]][canceledDrag.from[1]],
+      hazard: hazards[canceledDrag.from[0]][canceledDrag.from[1]],
       from: { x: canceledDrag.x, y: canceledDrag.y },
       to: cellCenter(canceledDrag.from)
     }], [canceledDrag.from]);
@@ -1392,12 +1613,14 @@
 
   canvas.addEventListener("pointercancel", cancelDrag);
   canvas.addEventListener("lostpointercapture", cancelDrag);
-  startButton.addEventListener("click", startGame);
+  startButton.addEventListener("click", () => startGame(false));
+  advancedStartButton.addEventListener("click", () => startGame(true));
   pairModeButton.addEventListener("click", togglePairMode);
   pauseButton.addEventListener("click", pauseGame);
   resumeButton.addEventListener("click", resumeGame);
   restartButton.addEventListener("click", restartGame);
 
   board = makeSolvedBoard();
+  hazards = board.map((row) => row.map(() => null));
   transitionTo(GAME_STATE.START);
 })();
