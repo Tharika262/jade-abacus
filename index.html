@@ -33,13 +33,18 @@
         <div id="play-panel" hidden>
           <div class="objective">
             <span class="section-label">THE RITUAL</span>
-            <p>Positive jade adds; negative stone subtracts. Balance each column to its displayed target of <b>10</b>, and keep all four crossing rows at <b>10</b>.</p>
+            <p>Positive jade adds; negative stone subtracts. Balance every row and column to <b>10</b>, then pair each negative block with an equal positive block to complete the ritual.</p>
           </div>
 
           <div class="move-card">
             <div class="move-heading">
               <span class="section-label">BREATHS REMAINING</span>
-              <button id="pause-button" class="pause-button" type="button">PAUSE <span>Ⅱ</span></button>
+              <div class="game-actions">
+                <button id="pair-mode-button" class="pair-mode-button" type="button" aria-pressed="false" hidden>
+                  PAIR <span id="bridge-count">0/4</span>
+                </button>
+                <button id="pause-button" class="pause-button" type="button">PAUSE <span>Ⅱ</span></button>
+              </div>
             </div>
             <div class="move-readout"><strong id="moves-left">18</strong><span>/ 18</span></div>
             <div class="breath-track" aria-hidden="true"><span id="breath-fill"></span></div>
@@ -58,7 +63,7 @@
           <span class="target-note">ROW + COLUMN SEAL <b>10</b></span>
         </div>
         <div class="canvas-frame">
-          <canvas id="game-canvas" width="760" height="570" aria-label="Interactive four by four jade abacus with positive jade beads and negative stone blocks. Drag counters along a rod or rail, or click neighboring counters to swap them.">
+          <canvas id="game-canvas" width="760" height="570" aria-label="Interactive four by four jade abacus with positive jade beads and negative stone blocks. Drag counters along a rod or rail, or click neighboring counters to swap them. In pair mode, select equal-magnitude counters with opposite polarity to form a bridge.">
             Your browser does not support the HTML canvas element.
           </canvas>
           <div id="pause-overlay" class="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>

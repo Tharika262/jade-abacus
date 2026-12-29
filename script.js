@@ -13,6 +13,8 @@
   const playPanel = document.getElementById("play-panel");
   const headerStatus = document.getElementById("header-status").querySelector("span");
   const pauseButton = document.getElementById("pause-button");
+  const pairModeButton = document.getElementById("pair-mode-button");
+  const bridgeCount = document.getElementById("bridge-count");
   const pauseOverlay = document.getElementById("pause-overlay");
   const resumeButton = document.getElementById("resume-button");
   const gameShell = document.querySelector(".game-shell");
@@ -50,6 +52,9 @@
 
   let board = [];
   let selected = null;
+  let pairSelection = null;
+  let stablePairs = [];
+  let pairMode = false;
   let drag = null;
   let movementAnimation = null;
   let animationFrame = null;
@@ -64,10 +69,10 @@
 
   function makeSolvedBoard() {
     return [
-      [-1, 3, 3, 5],
-      [3, -2, 5, 4],
-      [3, 5, -3, 5],
-      [5, 4, 5, -4]
+      [-3, 3, 5, 5],
+      [3, -3, 5, 5],
+      [5, 5, -4, 4],
+      [5, 5, 4, -4]
     ];
   }
 
@@ -75,6 +80,11 @@
     clearMovementAnimation();
     board = makeSolvedBoard();
     selected = null;
+    pairSelection = null;
+    stablePairs = [];
+    pairMode = false;
+    updatePairModeUi();
+    updateBridgeCount();
     drag = null;
     canvas.style.cursor = "grab";
     moves = MAX_MOVES;
@@ -109,6 +119,16 @@
     const temporary = board[first[0]][first[1]];
     board[first[0]][first[1]] = board[second[0]][second[1]];
     board[second[0]][second[1]] = temporary;
+    const remainingPairs = stablePairs.filter((pair) =>
+      ![pair.first, pair.second].some((cell) =>
+        (cell[0] === first[0] && cell[1] === first[1]) ||
+        (cell[0] === second[0] && cell[1] === second[1])
+      )
+    );
+    const bridgeBroken = remainingPairs.length !== stablePairs.length;
+    stablePairs = remainingPairs;
+    if (bridgeBroken) updateBridgeCount();
+    return bridgeBroken;
   }
 
   function updateStatus(text, state) {
@@ -134,8 +154,15 @@
     startPanel.hidden = gameState !== GAME_STATE.START;
     playPanel.hidden = gameState === GAME_STATE.START;
     restartButton.hidden = gameState === GAME_STATE.START;
+    pairModeButton.hidden = gameState !== GAME_STATE.PLAYING;
     pauseButton.hidden = gameState !== GAME_STATE.PLAYING;
     pauseOverlay.hidden = gameState !== GAME_STATE.PAUSED;
+    if (gameState !== GAME_STATE.PLAYING) {
+      pairMode = false;
+      pairSelection = null;
+      selected = null;
+      updatePairModeUi();
+    }
     canvas.classList.toggle("is-preview", gameState === GAME_STATE.START);
     headerStatus.textContent = {
       [GAME_STATE.START]: "GARDEN AT REST",
@@ -149,10 +176,10 @@
 
     const messages = {
       [GAME_STATE.START]: "The garden waits. Enter when you are ready.",
-      [GAME_STATE.PLAYING]: "Positive counters add; negative blocks subtract. Drag along a rail or select neighbors to swap.",
+      [GAME_STATE.PLAYING]: "Pair mode links equal-and-opposite blocks; move mode slides or swaps counters.",
       [GAME_STATE.PAUSED]: "The garden holds its breath. Your count will wait.",
       [GAME_STATE.LEVEL_COMPLETE]: "The lines are quiet. For now, the thing below cannot count you.",
-      [GAME_STATE.GAME_OVER]: "The count has found you. Try another path."
+      [GAME_STATE.GAME_OVER]: "The count has found you. Try again and complete every stable bridge."
     };
     const tone = gameState === GAME_STATE.LEVEL_COMPLETE ? "win" :
       gameState === GAME_STATE.GAME_OVER ? "loss" : undefined;
@@ -192,14 +219,100 @@
     return { rows, columns };
   }
 
-  function isBalanced() {
+  function areSumsBalanced() {
     const totals = sums();
     return totals.rows.every((sum) => sum === TARGET) &&
       totals.columns.every((sum) => sum === TARGET);
   }
 
+  function allNegativeBlocksPaired() {
+    for (let row = 0; row < SIZE; row += 1) {
+      for (let col = 0; col < SIZE; col += 1) {
+        if (board[row][col] < 0 && !isCellPaired([row, col])) return false;
+      }
+    }
+    return true;
+  }
+
+  function isSolved() {
+    return areSumsBalanced() && allNegativeBlocksPaired();
+  }
+
   function columnsAreBalanced() {
     return sums().columns.every((sum) => sum === TARGET);
+  }
+
+  function negativeBlockCount() {
+    return board.reduce((count, row) => count + row.filter((value) => value < 0).length, 0);
+  }
+
+  function updateBridgeCount() {
+    bridgeCount.textContent = `${stablePairs.length}/${negativeBlockCount()}`;
+  }
+
+  function isCellPaired(cell) {
+    return stablePairs.some((pair) =>
+      [pair.first, pair.second].some((endpoint) =>
+        endpoint[0] === cell[0] && endpoint[1] === cell[1]
+      )
+    );
+  }
+
+  function updatePairModeUi() {
+    pairModeButton.setAttribute("aria-pressed", String(pairMode));
+    pairModeButton.classList.toggle("is-active", pairMode);
+  }
+
+  function togglePairMode() {
+    if (gameState !== GAME_STATE.PLAYING) return;
+    pairMode = !pairMode;
+    pairSelection = null;
+    selected = null;
+    updatePairModeUi();
+    updateStatus(pairMode
+      ? "Pair mode: choose a block, then an equal-value block of opposite polarity."
+      : "Move mode: drag counters or select neighboring blocks to swap.");
+    draw();
+  }
+
+  function choosePairCell(row, col) {
+    const cell = [row, col];
+    if (isCellPaired(cell)) {
+      updateStatus("That block already belongs to a stable bridge.");
+      return;
+    }
+    if (!pairSelection) {
+      pairSelection = cell;
+      selected = cell;
+      const value = board[row][col];
+      updateStatus(`Selected ${value > 0 ? "+" : "−"}${Math.abs(value)}. Choose its equal opposite.`);
+      draw();
+      return;
+    }
+    if (pairSelection[0] === row && pairSelection[1] === col) {
+      pairSelection = null;
+      selected = null;
+      updateStatus("Pair selection cleared. Choose a block to begin a bridge.");
+      draw();
+      return;
+    }
+
+    const firstValue = board[pairSelection[0]][pairSelection[1]];
+    const secondValue = board[row][col];
+    if (firstValue * secondValue >= 0 || Math.abs(firstValue) !== Math.abs(secondValue)) {
+      updateStatus("Invalid bridge. Pair equal values with opposite polarity, such as +3 and −3.");
+      draw();
+      return;
+    }
+
+    stablePairs.push({ first: pairSelection, second: cell });
+    const magnitude = Math.abs(firstValue);
+    pairSelection = null;
+    selected = null;
+    updateBridgeCount();
+    updateStatus(`Stable bridge formed: +${magnitude} and −${magnitude} cancel.`);
+    draw();
+    if (isSolved()) transitionTo(GAME_STATE.LEVEL_COMPLETE);
   }
 
   function setLedgerStatus(state) {
@@ -280,6 +393,10 @@
 
   function chooseCell(row, col) {
     if (gameState !== GAME_STATE.PLAYING || movementAnimation) return;
+    if (pairMode) {
+      choosePairCell(row, col);
+      return;
+    }
     if (!selected) {
       selected = [row, col];
       updateStatus("Choose a neighboring counter, or drag it along a rod or rail.");
@@ -308,7 +425,7 @@
   function applyMove(from, to, draggedPosition) {
     const fromValue = board[from[0]][from[1]];
     const toValue = board[to[0]][to[1]];
-    swap(from, to);
+    const bridgeBroken = swap(from, to);
     selected = null;
     moves -= 1;
     updateLedgerLock();
@@ -317,12 +434,14 @@
       { value: fromValue, from: fromPosition, to: cellCenter(to) },
       { value: toValue, from: cellCenter(to), to: cellCenter(from) }
     ], [from, to]);
-    if (isBalanced()) {
+    if (isSolved()) {
       transitionTo(GAME_STATE.LEVEL_COMPLETE);
     } else if (moves === 0) {
       transitionTo(GAME_STATE.GAME_OVER);
     } else {
-      updateStatus("The beads shift. Something shifts with them.");
+      updateStatus(bridgeBroken
+        ? "Moving a paired block broke its stable bridge."
+        : "The blocks shift. Something shifts with them.");
       draw();
     }
   }
@@ -966,6 +1085,7 @@
 
   function drawBoard() {
     drawTabletRails();
+    drawStableBridges();
     for (let row = 0; row < SIZE; row += 1) {
       for (let col = 0; col < SIZE; col += 1) {
         const isAnimating = movementAnimation && movementAnimation.blockedCells.some(
@@ -977,7 +1097,7 @@
         const x = BOARD.x + col * BOARD.cell + BOARD.cell / 2;
         const y = BOARD.y + row * BOARD.cell + BOARD.cell / 2;
         const isSelected = selected && selected[0] === row && selected[1] === col;
-        drawBead(x, y, Boolean(isSelected), board[row][col]);
+        drawBead(x, y, Boolean(isSelected), board[row][col], isCellPaired([row, col]));
       }
     }
 
@@ -985,7 +1105,7 @@
       movementAnimation.beads.forEach((bead) => {
         const x = bead.from.x + (bead.to.x - bead.from.x) * movementAnimation.progress;
         const y = bead.from.y + (bead.to.y - bead.from.y) * movementAnimation.progress;
-        drawBead(x, y, true, bead.value);
+        drawBead(x, y, true, bead.value, false);
       });
     }
 
@@ -1000,11 +1120,62 @@
         ctx.lineWidth = 2;
         ctx.stroke();
       }
-      drawBead(drag.x, drag.y, true, board[drag.from[0]][drag.from[1]]);
+      drawBead(
+        drag.x,
+        drag.y,
+        true,
+        board[drag.from[0]][drag.from[1]],
+        isCellPaired(drag.from)
+      );
     }
   }
 
-  function drawBead(x, y, isSelected, value) {
+  function drawStableBridges() {
+    stablePairs.forEach((pair) => {
+      const start = drag && drag.from[0] === pair.first[0] && drag.from[1] === pair.first[1]
+        ? { x: drag.x, y: drag.y }
+        : cellCenter(pair.first);
+      const end = drag && drag.from[0] === pair.second[0] && drag.from[1] === pair.second[1]
+        ? { x: drag.x, y: drag.y }
+        : cellCenter(pair.second);
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      const length = Math.hypot(dx, dy) || 1;
+      const control = {
+        x: (start.x + end.x) / 2 - (dy / length) * 28,
+        y: (start.y + end.y) / 2 + (dx / length) * 28
+      };
+
+      ctx.beginPath();
+      ctx.moveTo(start.x, start.y);
+      ctx.quadraticCurveTo(control.x, control.y, end.x, end.y);
+      ctx.strokeStyle = "rgba(151, 209, 146, .28)";
+      ctx.lineWidth = 10;
+      ctx.shadowColor = "rgba(149, 220, 147, .72)";
+      ctx.shadowBlur = 16;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      const bridge = ctx.createLinearGradient(start.x, start.y, end.x, end.y);
+      bridge.addColorStop(0, "#9ed5a0");
+      bridge.addColorStop(.5, "#e0ce8b");
+      bridge.addColorStop(1, "#c791a1");
+      ctx.strokeStyle = bridge;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(control.x, control.y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = "#d9d092";
+      ctx.shadowColor = "rgba(173, 220, 152, .75)";
+      ctx.shadowBlur = 10;
+      ctx.fillRect(-4, -4, 8, 8);
+      ctx.restore();
+      ctx.shadowBlur = 0;
+    });
+  }
+
+  function drawBead(x, y, isSelected, value, isPaired) {
     const magnitude = Math.abs(value);
     const positive = value > 0;
     const radius = 25 + magnitude * 1.25;
@@ -1024,14 +1195,16 @@
     ctx.fillStyle = bead;
     ctx.shadowColor = isSelected
       ? "rgba(239, 218, 147, .82)"
-      : positive ? "rgba(0, 0, 0, .5)" : "rgba(18, 8, 24, .65)";
-    ctx.shadowBlur = isSelected ? 22 : 12;
+      : isPaired ? "rgba(164, 221, 150, .68)"
+        : positive ? "rgba(0, 0, 0, .5)" : "rgba(18, 8, 24, .65)";
+    ctx.shadowBlur = isSelected ? 22 : isPaired ? 17 : 12;
     ctx.fill();
     ctx.shadowBlur = 0;
     ctx.strokeStyle = isSelected
       ? "rgba(242, 222, 151, .98)"
-      : positive ? "rgba(211, 205, 154, .72)" : "rgba(219, 158, 177, .84)";
-    ctx.lineWidth = isSelected ? 2 : 1;
+      : isPaired ? "rgba(195, 223, 148, .98)"
+        : positive ? "rgba(211, 205, 154, .72)" : "rgba(219, 158, 177, .84)";
+    ctx.lineWidth = isSelected || isPaired ? 2 : 1;
     ctx.stroke();
 
     if (positive) {
@@ -1065,6 +1238,12 @@
     ctx.fillText(`${positive ? "+" : "−"}${magnitude}`, x, y + 1);
     ctx.fillStyle = positive ? "rgba(240, 228, 172, .82)" : "rgba(255, 216, 226, .9)";
     ctx.fillRect(x - 1, y - radius * .56, 2, 4);
+    if (isPaired) {
+      ctx.beginPath();
+      ctx.arc(x + radius * .62, y - radius * .5, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#e7d48e";
+      ctx.fill();
+    }
   }
 
   function draw() {
@@ -1147,6 +1326,10 @@
     const hitY = (point.y - center.y) / 40;
     if (hitX * hitX + hitY * hitY > 1) return;
     event.preventDefault();
+    if (pairMode) {
+      chooseCell(cell[0], cell[1]);
+      return;
+    }
     drag = {
       pointerId: event.pointerId,
       from: cell,
@@ -1210,6 +1393,7 @@
   canvas.addEventListener("pointercancel", cancelDrag);
   canvas.addEventListener("lostpointercapture", cancelDrag);
   startButton.addEventListener("click", startGame);
+  pairModeButton.addEventListener("click", togglePairMode);
   pauseButton.addEventListener("click", pauseGame);
   resumeButton.addEventListener("click", resumeGame);
   restartButton.addEventListener("click", restartGame);
