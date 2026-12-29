@@ -92,7 +92,7 @@ body::before {
 .target-note { color: #9b987f; font-size: 8px; }
 .target-note b { margin-left: 7px; color: #d4bd7a; font-size: 11px; font-weight: 400; }
 .canvas-frame { position: relative; overflow: hidden; border: 1px solid rgba(197, 176, 115, .2); background: radial-gradient(ellipse at center, rgba(76, 110, 67, .16), rgba(9, 14, 13, .2) 70%); }
-canvas { display: block; width: 100%; height: auto; touch-action: manipulation; }
+canvas { display: block; width: 100%; height: auto; cursor: grab; touch-action: none; }
 .pause-overlay { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(8, 14, 10, .72); backdrop-filter: blur(5px); }
 .pause-overlay[hidden] { display: none; }
 .pause-card { width: min(360px, 100%); padding: 28px 24px; border: 1px solid rgba(207, 183, 120, .5); background: linear-gradient(145deg, rgba(26, 40, 30, .97), rgba(12, 19, 15, .97)); box-shadow: 0 16px 55px rgba(0, 0, 0, .45); text-align: center; }

@@ -40,6 +40,7 @@
 
   let board = [];
   let selected = null;
+  let drag = null;
   let moves = MAX_MOVES;
   let gameState = GAME_STATE.START;
 
@@ -52,6 +53,8 @@
   function preparePuzzle() {
     board = makeSolvedBoard();
     selected = null;
+    drag = null;
+    canvas.style.cursor = "grab";
     moves = MAX_MOVES;
 
     let previous = null;
@@ -123,7 +126,7 @@
 
     const messages = {
       [GAME_STATE.START]: "The garden waits. Enter when you are ready.",
-      [GAME_STATE.PLAYING]: "Select a bead, then an adjacent bead to shift them.",
+      [GAME_STATE.PLAYING]: "Drag along a rod or rail, or select neighboring beads to swap them.",
       [GAME_STATE.PAUSED]: "The garden holds its breath. Your count will wait.",
       [GAME_STATE.LEVEL_COMPLETE]: "The lines are quiet. For now, the thing below cannot count you.",
       [GAME_STATE.GAME_OVER]: "The count has found you. Try another path."
@@ -148,6 +151,8 @@
 
   function pauseGame() {
     selected = null;
+    drag = null;
+    canvas.style.cursor = "grab";
     transitionTo(GAME_STATE.PAUSED);
   }
 
@@ -174,7 +179,7 @@
     if (gameState !== GAME_STATE.PLAYING) return;
     if (!selected) {
       selected = [row, col];
-      updateStatus("Now choose a bead beside it. The ward is listening.");
+      updateStatus("Choose a neighboring bead, or drag along a rod or rail.");
       draw();
       return;
     }
@@ -189,12 +194,16 @@
     }
     if (!adjacent) {
       selected = [row, col];
-      updateStatus("Only neighboring beads can cross. Choose its neighbor.");
+      updateStatus("Click swaps need neighbors; drag along a shared rod or rail.");
       draw();
       return;
     }
 
-    swap(selected, [row, col]);
+    applyMove(selected, [row, col]);
+  }
+
+  function applyMove(from, to) {
+    swap(from, to);
     selected = null;
     moves -= 1;
     if (isBalanced()) {
@@ -726,44 +735,66 @@
     drawTabletRails();
     for (let row = 0; row < SIZE; row += 1) {
       for (let col = 0; col < SIZE; col += 1) {
+        const isDragging = drag && drag.from[0] === row && drag.from[1] === col;
+        if (isDragging) continue;
+
         const x = BOARD.x + col * BOARD.cell + BOARD.cell / 2;
         const y = BOARD.y + row * BOARD.cell + BOARD.cell / 2;
         const isSelected = selected && selected[0] === row && selected[1] === col;
-        const radius = 25 + board[row][col] * 1.25;
-        const bead = ctx.createRadialGradient(x - 9, y - 11, 2, x, y, radius);
-        bead.addColorStop(0, "#e0e0b0");
-        bead.addColorStop(.28, beadColors[board[row][col] - 1]);
-        bead.addColorStop(.72, "#52795b");
-        bead.addColorStop(1, "#203d30");
-        ctx.beginPath();
-        ctx.ellipse(x, y, radius + 1, radius * .88, 0, 0, Math.PI * 2);
-        ctx.fillStyle = bead;
-        ctx.shadowColor = isSelected ? "rgba(173, 221, 154, .58)" : "rgba(0, 0, 0, .5)";
-        ctx.shadowBlur = isSelected ? 22 : 12;
-        ctx.fill();
-        ctx.shadowBlur = 0;
-        ctx.strokeStyle = isSelected ? "rgba(230, 215, 148, .95)" : "rgba(211, 205, 154, .62)";
-        ctx.lineWidth = 1;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.ellipse(x, y, radius * .72, radius * .25, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = "rgba(215, 197, 128, .56)";
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.ellipse(x, y, radius * .61, radius * .16, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = "rgba(24, 53, 38, .68)";
-        ctx.stroke();
-
-        ctx.fillStyle = "rgba(20, 38, 26, .82)";
-        ctx.font = "17px 'Courier New', monospace";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(String(board[row][col]), x, y + 1);
-        ctx.fillStyle = "rgba(240, 228, 172, .74)";
-        ctx.fillRect(x - 1, y - radius * .56, 2, 4);
+        drawBead(row, col, x, y, Boolean(isSelected));
       }
     }
+
+    if (drag) {
+      if (drag.valid && drag.target) {
+        const [targetRow, targetCol] = drag.target;
+        const targetX = BOARD.x + targetCol * BOARD.cell + BOARD.cell / 2;
+        const targetY = BOARD.y + targetRow * BOARD.cell + BOARD.cell / 2;
+        ctx.beginPath();
+        ctx.arc(targetX, targetY, 37, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(233, 211, 139, .82)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      drawBead(drag.from[0], drag.from[1], drag.x, drag.y, true);
+    }
+  }
+
+  function drawBead(row, col, x, y, isSelected) {
+    const value = board[row][col];
+    const radius = 25 + value * 1.25;
+    const bead = ctx.createRadialGradient(x - 9, y - 11, 2, x, y, radius);
+    bead.addColorStop(0, "#e0e0b0");
+    bead.addColorStop(.28, beadColors[value - 1]);
+    bead.addColorStop(.72, "#52795b");
+    bead.addColorStop(1, "#203d30");
+    ctx.beginPath();
+    ctx.ellipse(x, y, radius + 1, radius * .88, 0, 0, Math.PI * 2);
+    ctx.fillStyle = bead;
+    ctx.shadowColor = isSelected ? "rgba(173, 221, 154, .7)" : "rgba(0, 0, 0, .5)";
+    ctx.shadowBlur = isSelected ? 22 : 12;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = isSelected ? "rgba(242, 222, 151, .98)" : "rgba(211, 205, 154, .72)";
+    ctx.lineWidth = isSelected ? 2 : 1;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.ellipse(x, y, radius * .72, radius * .25, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(215, 197, 128, .65)";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(x, y, radius * .61, radius * .16, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(24, 53, 38, .72)";
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(20, 38, 26, .86)";
+    ctx.font = "17px 'Courier New', monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(value), x, y + 1);
+    ctx.fillStyle = "rgba(240, 228, 172, .78)";
+    ctx.fillRect(x - 1, y - radius * .56, 2, 4);
   }
 
   function draw() {
@@ -773,20 +804,115 @@
     drawBoard();
   }
 
-  function pointerToCell(event) {
+  function pointerToPoint(event) {
     const bounds = canvas.getBoundingClientRect();
-    const x = (event.clientX - bounds.left) * (canvas.width / bounds.width);
-    const y = (event.clientY - bounds.top) * (canvas.height / bounds.height);
+    return {
+      x: (event.clientX - bounds.left) * (canvas.width / bounds.width),
+      y: (event.clientY - bounds.top) * (canvas.height / bounds.height)
+    };
+  }
+
+  function cellAtPoint(x, y) {
     const col = Math.floor((x - BOARD.x) / BOARD.cell);
     const row = Math.floor((y - BOARD.y) / BOARD.cell);
     if (row < 0 || row >= SIZE || col < 0 || col >= SIZE) return null;
     return [row, col];
   }
 
-  canvas.addEventListener("click", (event) => {
-    const cell = pointerToCell(event);
-    if (cell) chooseCell(cell[0], cell[1]);
+  function nearestCell(x, y) {
+    const col = Math.round((x - BOARD.x - BOARD.cell / 2) / BOARD.cell);
+    const row = Math.round((y - BOARD.y - BOARD.cell / 2) / BOARD.cell);
+    if (row < 0 || row >= SIZE || col < 0 || col >= SIZE) return null;
+    return [row, col];
+  }
+
+  function updateDrag(event) {
+    const point = pointerToPoint(event);
+    const deltaX = point.x - drag.startX;
+    const deltaY = point.y - drag.startY;
+    const crossedThreshold = !drag.moved && Math.hypot(deltaX, deltaY) >= 7;
+    if (crossedThreshold) {
+      drag.moved = true;
+      drag.axis = Math.abs(deltaX) >= Math.abs(deltaY) ? "row" : "column";
+      selected = null;
+      updateStatus("Slide along a rail or rod, then release to place the bead.");
+    }
+
+    if (drag.axis === "row") {
+      drag.x = point.x;
+      drag.y = BOARD.y + drag.from[0] * BOARD.cell + BOARD.cell / 2;
+    } else if (drag.axis === "column") {
+      drag.x = BOARD.x + drag.from[1] * BOARD.cell + BOARD.cell / 2;
+      drag.y = point.y;
+    } else {
+      drag.x = point.x;
+      drag.y = point.y;
+    }
+
+    drag.target = drag.moved ? nearestCell(drag.x, drag.y) : drag.from;
+    drag.valid = Boolean(
+      drag.target &&
+      ((drag.axis === "row" && drag.target[0] === drag.from[0]) ||
+        (drag.axis === "column" && drag.target[1] === drag.from[1])) &&
+      (drag.target[0] !== drag.from[0] || drag.target[1] !== drag.from[1])
+    );
+    draw();
+  }
+
+  canvas.addEventListener("pointerdown", (event) => {
+    if (gameState !== GAME_STATE.PLAYING || drag || event.button !== 0) return;
+    const point = pointerToPoint(event);
+    const cell = cellAtPoint(point.x, point.y);
+    if (!cell) return;
+    event.preventDefault();
+    drag = {
+      pointerId: event.pointerId,
+      from: cell,
+      startX: point.x,
+      startY: point.y,
+      x: point.x,
+      y: point.y,
+      target: cell,
+      axis: null,
+      moved: false,
+      valid: false
+    };
+    canvas.style.cursor = "grabbing";
+    canvas.setPointerCapture(event.pointerId);
+    draw();
   });
+
+  canvas.addEventListener("pointermove", (event) => {
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    updateDrag(event);
+  });
+
+  canvas.addEventListener("pointerup", (event) => {
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    updateDrag(event);
+    const completedDrag = drag;
+    drag = null;
+    canvas.style.cursor = "grab";
+    if (!completedDrag.moved) {
+      chooseCell(completedDrag.from[0], completedDrag.from[1]);
+    } else if (completedDrag.valid) {
+      applyMove(completedDrag.from, completedDrag.target);
+    } else {
+      selected = null;
+      updateStatus("Slide at least one place along the same rod or rail.");
+      draw();
+    }
+  });
+
+  function cancelDrag(event) {
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    drag = null;
+    canvas.style.cursor = "grab";
+    draw();
+  }
+
+  canvas.addEventListener("pointercancel", cancelDrag);
+  canvas.addEventListener("lostpointercapture", cancelDrag);
   startButton.addEventListener("click", startGame);
   pauseButton.addEventListener("click", pauseGame);
   resumeButton.addEventListener("click", resumeGame);
