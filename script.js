@@ -20,6 +20,9 @@
   const columnSumCards = Array.from(document.querySelectorAll(".column-total"));
   const columnSumFeedback = Array.from(document.querySelectorAll("[data-column-feedback]"));
   const columnSumTargets = Array.from(document.querySelectorAll("[data-column-target]"));
+  const ledgerStatus = document.getElementById("ledger-status");
+  const ledgerStatusText = document.getElementById("ledger-status-text");
+  const ledgerStatusIcon = ledgerStatus.querySelector(".ledger-status-icon");
 
   const GAME_STATE = Object.freeze({
     START: "START",
@@ -40,6 +43,7 @@
   const TARGET = 10;
   const MAX_MOVES = 18;
   const BEAD_ANIMATION_MS = 220;
+  const LEDGER_ANIMATION_MS = 720;
   const BOARD = { x: 104, y: 101, cell: 112 };
   const beadColors = ["#6e9a79", "#87aa83", "#a3b789", "#537e68"];
 
@@ -48,6 +52,12 @@
   let drag = null;
   let movementAnimation = null;
   let animationFrame = null;
+  let ledgerProgress = 0;
+  let ledgerUnlocked = false;
+  let ledgerAnimationFrame = null;
+  let ledgerAnimationStart = null;
+  let ledgerAnimationFrom = 0;
+  let ledgerAnimationTarget = 0;
   let moves = MAX_MOVES;
   let gameState = GAME_STATE.START;
 
@@ -81,6 +91,7 @@
       swap(choice[0], choice[1]);
       previous = [choice[0], choice[1]];
     }
+    updateLedgerLock(true);
   }
 
   function samePair(first, second) {
@@ -183,6 +194,65 @@
       totals.columns.every((sum) => sum === TARGET);
   }
 
+  function columnsAreBalanced() {
+    return sums().columns.every((sum) => sum === TARGET);
+  }
+
+  function setLedgerStatus(state) {
+    const status = {
+      dormant: ["LEDGER DORMANT — BEGIN TO TEST THE COLUMN SEALS", "▣"],
+      locked: ["LEDGER LOCKED — BALANCE EVERY COLUMN TO 10", "▣"],
+      unlocking: ["LEDGER UNLOCKING — COLUMN SEALS SET", "◈"],
+      unlocked: ["LEDGER UNLOCKED — COLUMN SEALS SET", "◇"],
+      locking: ["LEDGER RELOCKING — A COLUMN HAS SHIFTED", "▣"]
+    }[state];
+    ledgerStatus.dataset.lockState = state;
+    ledgerStatusText.textContent = status[0];
+    ledgerStatusIcon.textContent = status[1];
+  }
+
+  function updateLedgerLock(force) {
+    const shouldUnlock = columnsAreBalanced();
+    if (shouldUnlock === ledgerUnlocked && !force) return;
+
+    ledgerUnlocked = shouldUnlock;
+    ledgerAnimationTarget = shouldUnlock ? 1 : 0;
+    if (ledgerAnimationFrame !== null) cancelAnimationFrame(ledgerAnimationFrame);
+    ledgerAnimationFrame = null;
+    ledgerAnimationStart = null;
+
+    if (ledgerProgress === ledgerAnimationTarget) {
+      setLedgerStatus(shouldUnlock ? "unlocked" : "locked");
+      draw();
+      return;
+    }
+
+    ledgerAnimationFrom = ledgerProgress;
+    setLedgerStatus(shouldUnlock ? "unlocking" : "locking");
+    ledgerAnimationFrame = requestAnimationFrame(animateLedgerLock);
+  }
+
+  function animateLedgerLock(timestamp) {
+    if (ledgerAnimationStart === null) ledgerAnimationStart = timestamp;
+    const linearProgress = Math.min(1, (timestamp - ledgerAnimationStart) / LEDGER_ANIMATION_MS);
+    const easedProgress = linearProgress < .5
+      ? 4 * linearProgress * linearProgress * linearProgress
+      : 1 - Math.pow(-2 * linearProgress + 2, 3) / 2;
+    ledgerProgress = ledgerAnimationFrom +
+      (ledgerAnimationTarget - ledgerAnimationFrom) * easedProgress;
+    draw();
+
+    if (linearProgress < 1) {
+      ledgerAnimationFrame = requestAnimationFrame(animateLedgerLock);
+    } else {
+      ledgerProgress = ledgerAnimationTarget;
+      ledgerAnimationFrame = null;
+      ledgerAnimationStart = null;
+      setLedgerStatus(ledgerUnlocked ? "unlocked" : "locked");
+      draw();
+    }
+  }
+
   function updateColumnTotals(columns) {
     columns.forEach((total, index) => {
       const value = columnSumValues[index];
@@ -237,6 +307,7 @@
     swap(from, to);
     selected = null;
     moves -= 1;
+    updateLedgerLock();
     const fromPosition = draggedPosition || cellCenter(from);
     animateMovement([
       { value: fromValue, from: fromPosition, to: cellCenter(to) },
@@ -353,6 +424,7 @@
     ctx.fill();
 
     drawPalace();
+    drawLedgerLock();
     drawGardenTrees();
     drawTerrace();
     drawStonePath();
@@ -415,6 +487,84 @@
     ctx.moveTo(605, 237);
     ctx.lineTo(724, 237);
     ctx.stroke();
+  }
+
+  function drawLedgerLock() {
+    const x = 664;
+    const y = 338;
+    const glow = ctx.createRadialGradient(x, y, 4, x, y, 62);
+    glow.addColorStop(0, `rgba(157, 211, 135, ${.06 + ledgerProgress * .3})`);
+    glow.addColorStop(1, "rgba(133, 188, 118, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - 64, y - 64, 128, 128);
+
+    roundedRectPath(x - 28, y - 30, 56, 64, 6);
+    const plaque = ctx.createLinearGradient(x - 28, y - 30, x + 28, y + 34);
+    plaque.addColorStop(0, "#85785a");
+    plaque.addColorStop(.5, "#4e5542");
+    plaque.addColorStop(1, "#333d31");
+    ctx.fillStyle = plaque;
+    ctx.shadowColor = "rgba(0, 0, 0, .6)";
+    ctx.shadowBlur = 9;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = `rgba(224, 201, 135, ${.58 + ledgerProgress * .38})`;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    roundedRectPath(x - 18, y - 23, 36, 44, 3);
+    ctx.fillStyle = "#1b2c21";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(199, 183, 124, .62)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(195, 190, 145, .48)";
+    ctx.beginPath();
+    ctx.moveTo(x, y - 20);
+    ctx.lineTo(x, y + 17);
+    ctx.moveTo(x - 13, y - 11);
+    ctx.lineTo(x - 4, y - 11);
+    ctx.moveTo(x + 4, y - 11);
+    ctx.lineTo(x + 13, y - 11);
+    ctx.moveTo(x - 13, y - 5);
+    ctx.lineTo(x - 4, y - 5);
+    ctx.moveTo(x + 4, y - 5);
+    ctx.lineTo(x + 13, y - 5);
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(x, y - 6 - ledgerProgress * 10);
+    ctx.rotate(-ledgerProgress * .58);
+    ctx.beginPath();
+    ctx.moveTo(-6, 8);
+    ctx.lineTo(-6, 0);
+    ctx.bezierCurveTo(-6, -12, 6, -12, 6, 0);
+    ctx.lineTo(6, 8);
+    ctx.strokeStyle = "#d6c17e";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+
+    roundedRectPath(x - 11, y - 1, 22, 18, 3);
+    const lockBody = ctx.createLinearGradient(x - 11, y - 1, x + 11, y + 17);
+    lockBody.addColorStop(0, ledgerProgress > .5 ? "#a5c887" : "#c0a866");
+    lockBody.addColorStop(1, ledgerProgress > .5 ? "#547e52" : "#74613d");
+    ctx.fillStyle = lockBody;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(242, 222, 164, .85)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y + 5, 2, 0, Math.PI * 2);
+    ctx.fillStyle = "#26352a";
+    ctx.fill();
+    ctx.fillRect(x - 1, y + 6, 2, 4);
+
+    ctx.fillStyle = "rgba(231, 217, 171, .88)";
+    ctx.font = "7px 'Courier New', monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("LEDGER", x, y + 27);
   }
 
   function drawGardenTrees() {
