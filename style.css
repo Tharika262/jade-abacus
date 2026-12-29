@@ -122,7 +122,9 @@ canvas { display: block; width: 100%; height: auto; cursor: grab; touch-action: 
 .column-total.is-balanced strong { color: #bada9f; }
 .column-total.is-balanced .column-feedback { color: #a7d19c; }
 .board-footer { min-height: 39px; padding: 8px 4px 0; color: #a49e84; font-size: 8px; }
-.legend-bead, .legend-ring { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; vertical-align: 0; background: #90b08a; }
+.legend-counter, .legend-ring { display: inline-flex; width: 13px; height: 13px; align-items: center; justify-content: center; margin-right: 5px; border: 1px solid; vertical-align: -3px; font-family: var(--mono); font-size: 9px; font-style: normal; line-height: 1; }
+.legend-counter.positive { border-color: #9cc899; border-radius: 50%; color: #d3edb9; background: #416246; }
+.legend-counter.negative { border-color: #c58f9e; border-radius: 3px; color: #f0ccd2; background: #543943; }
 .legend-ring { outline: 1px solid #dbc57d; outline-offset: 2px; background: transparent; }
 .board-footer button { padding: 7px 0 7px 12px; border: 0; color: #d7c585; background: none; font: inherit; letter-spacing: .1em; cursor: pointer; }
 .board-footer button:hover, .board-footer button:focus-visible { color: #f3e7bd; }

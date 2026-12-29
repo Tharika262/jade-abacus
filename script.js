@@ -45,7 +45,8 @@
   const BEAD_ANIMATION_MS = 220;
   const LEDGER_ANIMATION_MS = 720;
   const BOARD = { x: 104, y: 101, cell: 112 };
-  const beadColors = ["#6e9a79", "#87aa83", "#a3b789", "#537e68"];
+  const positiveColors = ["#6e9a79", "#87aa83", "#a3b789", "#537e68", "#b8c68b"];
+  const negativeColors = ["#8b657c", "#705169", "#9a7487", "#60465f", "#503b54"];
 
   let board = [];
   let selected = null;
@@ -62,9 +63,12 @@
   let gameState = GAME_STATE.START;
 
   function makeSolvedBoard() {
-    return Array.from({ length: SIZE }, (_, row) =>
-      Array.from({ length: SIZE }, (_, col) => ((row + col) % SIZE) + 1)
-    );
+    return [
+      [-1, 3, 3, 5],
+      [3, -2, 5, 4],
+      [3, 5, -3, 5],
+      [5, 4, 5, -4]
+    ];
   }
 
   function preparePuzzle() {
@@ -145,7 +149,7 @@
 
     const messages = {
       [GAME_STATE.START]: "The garden waits. Enter when you are ready.",
-      [GAME_STATE.PLAYING]: "Drag along a rod or rail, or select neighboring beads to swap them.",
+      [GAME_STATE.PLAYING]: "Positive counters add; negative blocks subtract. Drag along a rail or select neighbors to swap.",
       [GAME_STATE.PAUSED]: "The garden holds its breath. Your count will wait.",
       [GAME_STATE.LEVEL_COMPLETE]: "The lines are quiet. For now, the thing below cannot count you.",
       [GAME_STATE.GAME_OVER]: "The count has found you. Try another path."
@@ -278,7 +282,7 @@
     if (gameState !== GAME_STATE.PLAYING || movementAnimation) return;
     if (!selected) {
       selected = [row, col];
-      updateStatus("Choose a neighboring bead, or drag along a rod or rail.");
+      updateStatus("Choose a neighboring counter, or drag it along a rod or rail.");
       draw();
       return;
     }
@@ -1001,38 +1005,65 @@
   }
 
   function drawBead(x, y, isSelected, value) {
-    const radius = 25 + value * 1.25;
+    const magnitude = Math.abs(value);
+    const positive = value > 0;
+    const radius = 25 + magnitude * 1.25;
+    const colors = positive ? positiveColors : negativeColors;
     const bead = ctx.createRadialGradient(x - 9, y - 11, 2, x, y, radius);
-    bead.addColorStop(0, "#e0e0b0");
-    bead.addColorStop(.28, beadColors[value - 1]);
-    bead.addColorStop(.72, "#52795b");
-    bead.addColorStop(1, "#203d30");
-    ctx.beginPath();
-    ctx.ellipse(x, y, radius + 1, radius * .88, 0, 0, Math.PI * 2);
+    bead.addColorStop(0, positive ? "#e0e0b0" : "#dfb4bd");
+    bead.addColorStop(.28, colors[magnitude - 1]);
+    bead.addColorStop(.72, positive ? "#52795b" : "#573c55");
+    bead.addColorStop(1, positive ? "#203d30" : "#2d2534");
+    if (positive) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, radius + 1, radius * .88, 0, 0, Math.PI * 2);
+    } else {
+      const half = radius * .82;
+      roundedRectPath(x - half, y - half, half * 2, half * 2, 8);
+    }
     ctx.fillStyle = bead;
-    ctx.shadowColor = isSelected ? "rgba(173, 221, 154, .7)" : "rgba(0, 0, 0, .5)";
+    ctx.shadowColor = isSelected
+      ? "rgba(239, 218, 147, .82)"
+      : positive ? "rgba(0, 0, 0, .5)" : "rgba(18, 8, 24, .65)";
     ctx.shadowBlur = isSelected ? 22 : 12;
     ctx.fill();
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = isSelected ? "rgba(242, 222, 151, .98)" : "rgba(211, 205, 154, .72)";
+    ctx.strokeStyle = isSelected
+      ? "rgba(242, 222, 151, .98)"
+      : positive ? "rgba(211, 205, 154, .72)" : "rgba(219, 158, 177, .84)";
     ctx.lineWidth = isSelected ? 2 : 1;
     ctx.stroke();
 
-    ctx.beginPath();
-    ctx.ellipse(x, y, radius * .72, radius * .25, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(215, 197, 128, .65)";
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(x, y, radius * .61, radius * .16, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(24, 53, 38, .72)";
-    ctx.stroke();
+    if (positive) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, radius * .72, radius * .25, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(215, 197, 128, .65)";
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(x, y, radius * .61, radius * .16, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(24, 53, 38, .72)";
+      ctx.stroke();
+    } else {
+      const half = radius * .62;
+      roundedRectPath(x - half, y - half, half * 2, half * 2, 4);
+      ctx.strokeStyle = "rgba(235, 183, 197, .54)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x - half + 4, y - half + 4);
+      ctx.lineTo(x - half + 10, y - half + 4);
+      ctx.moveTo(x + half - 10, y + half - 4);
+      ctx.lineTo(x + half - 4, y + half - 4);
+      ctx.strokeStyle = "rgba(243, 208, 213, .78)";
+      ctx.stroke();
+    }
 
-    ctx.fillStyle = "rgba(20, 38, 26, .86)";
-    ctx.font = "17px 'Courier New', monospace";
+    ctx.fillStyle = positive ? "rgba(20, 38, 26, .9)" : "rgba(255, 229, 232, .94)";
+    ctx.font = "16px 'Courier New', monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(String(value), x, y + 1);
-    ctx.fillStyle = "rgba(240, 228, 172, .78)";
+    ctx.fillText(`${positive ? "+" : "−"}${magnitude}`, x, y + 1);
+    ctx.fillStyle = positive ? "rgba(240, 228, 172, .82)" : "rgba(255, 216, 226, .9)";
     ctx.fillRect(x - 1, y - radius * .56, 2, 4);
   }
 

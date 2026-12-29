@@ -33,7 +33,7 @@
         <div id="play-panel" hidden>
           <div class="objective">
             <span class="section-label">THE RITUAL</span>
-            <p>Balance each jade column to its displayed target of <b>10</b>. All four crossing rows must also total <b>10</b>.</p>
+            <p>Positive jade adds; negative stone subtracts. Balance each column to its displayed target of <b>10</b>, and keep all four crossing rows at <b>10</b>.</p>
           </div>
 
           <div class="move-card">
@@ -58,7 +58,7 @@
           <span class="target-note">ROW + COLUMN SEAL <b>10</b></span>
         </div>
         <div class="canvas-frame">
-          <canvas id="game-canvas" width="760" height="570" aria-label="Interactive four by four jade abacus. Drag beads along a rod or rail, or click neighboring beads to swap them.">
+          <canvas id="game-canvas" width="760" height="570" aria-label="Interactive four by four jade abacus with positive jade beads and negative stone blocks. Drag counters along a rod or rail, or click neighboring counters to swap them.">
             Your browser does not support the HTML canvas element.
           </canvas>
           <div id="pause-overlay" class="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
@@ -99,7 +99,8 @@
           </div>
         </section>
         <div class="board-footer">
-          <span><i class="legend-bead"></i> JADE BEAD</span>
+          <span><i class="legend-counter positive">+</i> POSITIVE</span>
+          <span><i class="legend-counter negative">−</i> NEGATIVE</span>
           <span><i class="legend-ring"></i> SELECTED</span>
           <button id="restart-button" type="button" hidden><span id="restart-label">RESET THE WARD</span><span>↻</span></button>
         </div>
