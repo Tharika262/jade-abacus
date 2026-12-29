@@ -18,6 +18,8 @@
   const gameShell = document.querySelector(".game-shell");
   const columnSumValues = Array.from(document.querySelectorAll("[data-column-sum]"));
   const columnSumCards = Array.from(document.querySelectorAll(".column-total"));
+  const columnSumFeedback = Array.from(document.querySelectorAll("[data-column-feedback]"));
+  const columnSumTargets = Array.from(document.querySelectorAll("[data-column-target]"));
 
   const GAME_STATE = Object.freeze({
     START: "START",
@@ -185,12 +187,20 @@
     columns.forEach((total, index) => {
       const value = columnSumValues[index];
       const card = columnSumCards[index];
-      if (!value || !card) {
+      const feedback = columnSumFeedback[index];
+      const target = columnSumTargets[index];
+      if (!value || !card || !feedback || !target) {
         throw new Error(`Missing display for abacus column ${index + 1}`);
       }
       const displayedTotal = String(total);
+      const balanced = total === TARGET;
+      const feedbackText = balanced ? "BALANCED" : "UNBALANCED";
+      const accessibleStatus = `Rod ${index + 1}: ${balanced ? "balanced" : "unbalanced"}, total ${total}, target ${TARGET}`;
       if (value.textContent !== displayedTotal) value.textContent = displayedTotal;
-      card.classList.toggle("is-balanced", total === TARGET);
+      if (target.textContent !== String(TARGET)) target.textContent = String(TARGET);
+      if (feedback.textContent !== feedbackText) feedback.textContent = feedbackText;
+      if (card.getAttribute("aria-label") !== accessibleStatus) card.setAttribute("aria-label", accessibleStatus);
+      card.classList.toggle("is-balanced", balanced);
     });
   }
 

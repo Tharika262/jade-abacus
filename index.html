@@ -33,7 +33,7 @@
         <div id="play-panel" hidden>
           <div class="objective">
             <span class="section-label">THE RITUAL</span>
-            <p>Restore all eight <strong>lines of balance.</strong> Every row and column must total <b>10</b>.</p>
+            <p>Balance each jade column to its displayed target of <b>10</b>. All four crossing rows must also total <b>10</b>.</p>
           </div>
 
           <div class="move-card">
@@ -72,14 +72,26 @@
         </div>
         <section class="column-totals" aria-label="Live abacus column totals" aria-live="polite">
           <div class="column-totals-heading">
-            <span>LIVE COLUMN TOTALS</span>
-            <span>WARD TARGET <b>10</b></span>
+            <span>LIVE COLUMN BALANCE</span>
+            <span>REQUIRED TARGET <b>10</b></span>
           </div>
           <div class="column-total-grid">
-            <div class="column-total"><span>ROD I</span><strong data-column-sum>10</strong></div>
-            <div class="column-total"><span>ROD II</span><strong data-column-sum>10</strong></div>
-            <div class="column-total"><span>ROD III</span><strong data-column-sum>10</strong></div>
-            <div class="column-total"><span>ROD IV</span><strong data-column-sum>10</strong></div>
+            <div class="column-total is-balanced">
+              <div class="column-total-header"><span>ROD I</span><span class="column-feedback" data-column-feedback>BALANCED</span></div>
+              <strong data-column-sum>10</strong><small>TARGET <b data-column-target>10</b></small>
+            </div>
+            <div class="column-total is-balanced">
+              <div class="column-total-header"><span>ROD II</span><span class="column-feedback" data-column-feedback>BALANCED</span></div>
+              <strong data-column-sum>10</strong><small>TARGET <b data-column-target>10</b></small>
+            </div>
+            <div class="column-total is-balanced">
+              <div class="column-total-header"><span>ROD III</span><span class="column-feedback" data-column-feedback>BALANCED</span></div>
+              <strong data-column-sum>10</strong><small>TARGET <b data-column-target>10</b></small>
+            </div>
+            <div class="column-total is-balanced">
+              <div class="column-total-header"><span>ROD IV</span><span class="column-feedback" data-column-feedback>BALANCED</span></div>
+              <strong data-column-sum>10</strong><small>TARGET <b data-column-target>10</b></small>
+            </div>
           </div>
         </section>
         <div class="board-footer">
