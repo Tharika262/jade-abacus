@@ -280,11 +280,6 @@
       ctx.fillRect(x, y, 1, 1);
     }
 
-    ctx.strokeStyle = "rgba(206, 184, 116, .2)";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(BOARD.x - 12, BOARD.y - 12, BOARD.cell * SIZE + 24, BOARD.cell * SIZE + 24);
-    ctx.strokeStyle = "rgba(206, 184, 116, .12)";
-    ctx.strokeRect(BOARD.x - 18, BOARD.y - 18, BOARD.cell * SIZE + 36, BOARD.cell * SIZE + 36);
   }
 
   function drawPalace() {
@@ -564,6 +559,147 @@
     });
   }
 
+  function roundedRectPath(x, y, width, height, radius) {
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + width - radius, y);
+    ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+    ctx.lineTo(x + width, y + height - radius);
+    ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+    ctx.lineTo(x + radius, y + height);
+    ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
+  }
+
+  function drawTabletBase() {
+    const tablet = { x: 82, y: 91, width: 490, height: 472 };
+    const stone = ctx.createLinearGradient(tablet.x, tablet.y, tablet.x + tablet.width, tablet.y + tablet.height);
+    stone.addColorStop(0, "#8c8063");
+    stone.addColorStop(.18, "#5e5a48");
+    stone.addColorStop(.52, "#777158");
+    stone.addColorStop(.82, "#4e5140");
+    stone.addColorStop(1, "#888065");
+    roundedRectPath(tablet.x, tablet.y, tablet.width, tablet.height, 17);
+    ctx.fillStyle = stone;
+    ctx.shadowColor = "rgba(0, 0, 0, .62)";
+    ctx.shadowBlur = 18;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(227, 205, 147, .72)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    roundedRectPath(tablet.x + 7, tablet.y + 7, tablet.width - 14, tablet.height - 14, 13);
+    ctx.strokeStyle = "rgba(36, 43, 32, .9)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    roundedRectPath(tablet.x + 14, tablet.y + 14, tablet.width - 28, tablet.height - 28, 10);
+    const inset = ctx.createLinearGradient(0, tablet.y, 0, tablet.y + tablet.height);
+    inset.addColorStop(0, "#414638");
+    inset.addColorStop(.5, "#303a30");
+    inset.addColorStop(1, "#202b24");
+    ctx.fillStyle = inset;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(206, 184, 116, .37)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    for (let i = 0; i < 76; i += 1) {
+      const x = tablet.x + 12 + ((i * 149 + 31) % (tablet.width - 24));
+      const y = tablet.y + 11 + ((i * 83 + 17) % (tablet.height - 22));
+      const length = 2 + (i % 5);
+      ctx.strokeStyle = i % 2 === 0 ? "rgba(229, 215, 174, .12)" : "rgba(13, 22, 16, .15)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + length, y + (i % 3) - 1);
+      ctx.stroke();
+    }
+
+    [[96, 105], [558, 105], [96, 548], [558, 548]].forEach(([x, y]) => {
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = "#b9a16a";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#364536";
+      ctx.fill();
+    });
+
+    ctx.strokeStyle = "rgba(213, 192, 132, .38)";
+    ctx.beginPath();
+    ctx.moveTo(tablet.x + 27, tablet.y + 21);
+    ctx.lineTo(tablet.x + tablet.width - 27, tablet.y + 21);
+    ctx.moveTo(tablet.x + 27, tablet.y + tablet.height - 21);
+    ctx.lineTo(tablet.x + tablet.width - 27, tablet.y + tablet.height - 21);
+    ctx.stroke();
+  }
+
+  function drawTabletRails() {
+    const railTop = BOARD.y + 15;
+    const railBottom = BOARD.y + BOARD.cell * SIZE - 15;
+    const railLeft = BOARD.x + 10;
+    const railRight = BOARD.x + BOARD.cell * SIZE - 10;
+
+    for (let col = 0; col < SIZE; col += 1) {
+      const x = BOARD.x + col * BOARD.cell + BOARD.cell / 2;
+      const rod = ctx.createLinearGradient(x - 7, 0, x + 7, 0);
+      rod.addColorStop(0, "#1c2a22");
+      rod.addColorStop(.35, "#91a176");
+      rod.addColorStop(.52, "#d0bd7e");
+      rod.addColorStop(.72, "#637b5d");
+      rod.addColorStop(1, "#1a2921");
+      roundedRectPath(x - 6, railTop, 12, railBottom - railTop, 6);
+      ctx.fillStyle = "rgba(9, 15, 11, .7)";
+      ctx.fill();
+      roundedRectPath(x - 3.5, railTop + 3, 7, railBottom - railTop - 6, 3.5);
+      ctx.fillStyle = rod;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(220, 207, 151, .38)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      [railTop + 4, railBottom - 4].forEach((y) => {
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.fillStyle = "#8c805f";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(235, 213, 151, .62)";
+        ctx.stroke();
+      });
+    }
+
+    for (let row = 0; row < SIZE; row += 1) {
+      const y = BOARD.y + row * BOARD.cell + BOARD.cell / 2;
+      const rail = ctx.createLinearGradient(0, y - 7, 0, y + 7);
+      rail.addColorStop(0, "#c2b588");
+      rail.addColorStop(.28, "#6c6d55");
+      rail.addColorStop(.62, "#aaa17a");
+      rail.addColorStop(1, "#393f32");
+      roundedRectPath(railLeft, y - 7, railRight - railLeft, 14, 7);
+      ctx.fillStyle = "rgba(8, 14, 10, .7)";
+      ctx.fill();
+      roundedRectPath(railLeft, y - 4, railRight - railLeft, 8, 4);
+      ctx.fillStyle = rail;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(228, 213, 169, .6)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      [railLeft, railRight].forEach((x) => {
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.fillStyle = "#a79565";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(238, 218, 164, .72)";
+        ctx.stroke();
+      });
+    }
+  }
+
   function drawTotals() {
     const totals = sums();
     ctx.textAlign = "center";
@@ -587,48 +723,52 @@
   }
 
   function drawBoard() {
+    drawTabletRails();
     for (let row = 0; row < SIZE; row += 1) {
       for (let col = 0; col < SIZE; col += 1) {
-        const x = BOARD.x + col * BOARD.cell;
-        const y = BOARD.y + row * BOARD.cell;
+        const x = BOARD.x + col * BOARD.cell + BOARD.cell / 2;
+        const y = BOARD.y + row * BOARD.cell + BOARD.cell / 2;
         const isSelected = selected && selected[0] === row && selected[1] === col;
-        ctx.fillStyle = isSelected ? "rgba(129, 158, 103, .23)" : "rgba(17, 28, 21, .66)";
-        ctx.fillRect(x + 3, y + 3, BOARD.cell - 6, BOARD.cell - 6);
-        ctx.strokeStyle = isSelected ? "rgba(213, 194, 125, .92)" : "rgba(190, 171, 113, .24)";
-        ctx.lineWidth = isSelected ? 2 : 1;
-        ctx.strokeRect(x + 3.5, y + 3.5, BOARD.cell - 7, BOARD.cell - 7);
-
-        const centerX = x + BOARD.cell / 2;
-        const centerY = y + BOARD.cell / 2;
         const radius = 25 + board[row][col] * 1.25;
-        const bead = ctx.createRadialGradient(centerX - 8, centerY - 9, 2, centerX, centerY, radius);
-        bead.addColorStop(0, "#c2d0a0");
+        const bead = ctx.createRadialGradient(x - 9, y - 11, 2, x, y, radius);
+        bead.addColorStop(0, "#e0e0b0");
         bead.addColorStop(.28, beadColors[board[row][col] - 1]);
-        bead.addColorStop(1, "#294c3a");
+        bead.addColorStop(.72, "#52795b");
+        bead.addColorStop(1, "#203d30");
         ctx.beginPath();
-        ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+        ctx.ellipse(x, y, radius + 1, radius * .88, 0, 0, Math.PI * 2);
         ctx.fillStyle = bead;
         ctx.shadowColor = isSelected ? "rgba(173, 221, 154, .58)" : "rgba(0, 0, 0, .5)";
         ctx.shadowBlur = isSelected ? 22 : 12;
         ctx.fill();
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = "rgba(205, 220, 171, .42)";
+        ctx.strokeStyle = isSelected ? "rgba(230, 215, 148, .95)" : "rgba(211, 205, 154, .62)";
         ctx.lineWidth = 1;
         ctx.stroke();
 
-        ctx.fillStyle = "rgba(18, 35, 25, .75)";
+        ctx.beginPath();
+        ctx.ellipse(x, y, radius * .72, radius * .25, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(215, 197, 128, .56)";
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(x, y, radius * .61, radius * .16, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(24, 53, 38, .68)";
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(20, 38, 26, .82)";
         ctx.font = "17px 'Courier New', monospace";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(String(board[row][col]), centerX, centerY + 1);
-        ctx.fillStyle = "rgba(227, 233, 196, .45)";
-        ctx.fillRect(centerX - 1, centerY - radius + 7, 2, 4);
+        ctx.fillText(String(board[row][col]), x, y + 1);
+        ctx.fillStyle = "rgba(240, 228, 172, .74)";
+        ctx.fillRect(x - 1, y - radius * .56, 2, 4);
       }
     }
   }
 
   function draw() {
     drawBackground();
+    drawTabletBase();
     drawTotals();
     drawBoard();
   }
