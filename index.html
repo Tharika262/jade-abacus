@@ -3,44 +3,55 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090d0d">
-  <title>Jade Abacus — The Hollow Count</title>
+  <meta name="theme-color" content="#101a16">
+  <title>Jade Abacus — The Moonlit Terrace</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main class="game-shell">
     <header class="masthead">
       <a class="wordmark" href="#" aria-label="Jade Abacus home">JA<span>DE</span></a>
-      <div class="chapter">FIELD NOTE 07 <i></i> THE HOLLOW COUNT</div>
-      <div class="header-mark">✳ <span>WARD ACTIVE</span></div>
+      <div class="chapter">IMPERIAL GARDENS <i></i> THE MOONLIT TERRACE</div>
+      <div class="header-mark" id="header-status">✳ <span>GARDEN AT REST</span></div>
     </header>
 
     <section class="game-layout" aria-labelledby="game-title">
       <aside class="story-panel">
-        <p class="eyebrow"><span class="pulse"></span> NIGHT 03 / BELOW THE TEMPLE</p>
+        <p class="eyebrow"><span class="pulse"></span> THE FORBIDDEN TERRACES</p>
         <h1 id="game-title">Jade<br><em>Abacus</em></h1>
-        <p class="intro">Something is counting in the dark. Set the old ward straight before it learns your name.</p>
+        <p class="title-kicker">A PUZZLE BENEATH THE IMPERIAL MOON</p>
 
-        <div class="objective">
-          <span class="section-label">THE RITUAL</span>
-          <p>Restore all eight <strong>lines of balance.</strong> Every row and column must total <b>10</b>.</p>
+        <div id="start-panel" class="start-panel">
+          <p class="intro">Beyond the palace gates, a forgotten garden keeps the empire's oldest secret. The jade ward is awake.</p>
+          <div class="garden-note"><span>✦</span><p>Four ancient rods.<br>One silent watcher.</p></div>
+          <button id="start-button" class="start-button" type="button">
+            <span>ENTER THE GARDEN</span><b>↗</b>
+          </button>
+          <p class="start-hint">RESTORE THE COUNT BEFORE DAWN</p>
         </div>
 
-        <div class="move-card">
-          <span class="section-label">BREATHS REMAINING</span>
-          <div class="move-readout"><strong id="moves-left">18</strong><span>/ 18</span></div>
-          <div class="breath-track" aria-hidden="true"><span id="breath-fill"></span></div>
-        </div>
+        <div id="play-panel" hidden>
+          <div class="objective">
+            <span class="section-label">THE RITUAL</span>
+            <p>Restore all eight <strong>lines of balance.</strong> Every row and column must total <b>10</b>.</p>
+          </div>
 
-        <div class="message" id="game-message" role="status" aria-live="polite">
-          <span class="message-icon">⌁</span>
-          <span>Select a bead, then an adjacent bead to shift them.</span>
+          <div class="move-card">
+            <span class="section-label">BREATHS REMAINING</span>
+            <div class="move-readout"><strong id="moves-left">18</strong><span>/ 18</span></div>
+            <div class="breath-track" aria-hidden="true"><span id="breath-fill"></span></div>
+          </div>
+
+          <div class="message" id="game-message" role="status" aria-live="polite">
+            <span class="message-icon">⌁</span>
+            <span>Select a bead, then an adjacent bead to shift them.</span>
+          </div>
         </div>
       </aside>
 
       <section class="board-panel" aria-label="Abacus puzzle">
         <div class="board-topline">
-          <span>THE WARDING BOARD</span>
+          <span>✦ &nbsp; THE MOONLIT TERRACE</span>
           <span class="target-note">ROW + COLUMN SEAL <b>10</b></span>
         </div>
         <div class="canvas-frame">
@@ -51,14 +62,14 @@
         <div class="board-footer">
           <span><i class="legend-bead"></i> JADE BEAD</span>
           <span><i class="legend-ring"></i> SELECTED</span>
-          <button id="restart-button" type="button">RESET THE WARD <span>↻</span></button>
+          <button id="restart-button" type="button" hidden>RESET THE WARD <span>↻</span></button>
         </div>
       </section>
     </section>
 
     <footer class="site-footer">
-      <span>KEEP THE COUNT. KEEP YOUR NAME.</span>
-      <span>✳ &nbsp; A SMALL GAME OF DREAD</span>
+      <span>THE GARDEN REMEMBERS EVERY NAME.</span>
+      <span>✦ &nbsp; JADE ABACUS</span>
     </footer>
   </main>
   <script src="script.js"></script>
