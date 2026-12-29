@@ -37,7 +37,10 @@
           </div>
 
           <div class="move-card">
-            <span class="section-label">BREATHS REMAINING</span>
+            <div class="move-heading">
+              <span class="section-label">BREATHS REMAINING</span>
+              <button id="pause-button" class="pause-button" type="button">PAUSE <span>Ⅱ</span></button>
+            </div>
             <div class="move-readout"><strong id="moves-left">18</strong><span>/ 18</span></div>
             <div class="breath-track" aria-hidden="true"><span id="breath-fill"></span></div>
           </div>
@@ -58,11 +61,19 @@
           <canvas id="game-canvas" width="760" height="570" aria-label="Interactive four by four jade abacus. Select adjacent beads to swap them.">
             Your browser does not support the HTML canvas element.
           </canvas>
+          <div id="pause-overlay" class="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+            <div class="pause-card">
+              <span class="pause-sigil">✦</span>
+              <h2 id="pause-title">The Garden Holds Its Breath</h2>
+              <p>The ward is still. Your count will wait.</p>
+              <button id="resume-button" type="button">RETURN TO THE COUNT</button>
+            </div>
+          </div>
         </div>
         <div class="board-footer">
           <span><i class="legend-bead"></i> JADE BEAD</span>
           <span><i class="legend-ring"></i> SELECTED</span>
-          <button id="restart-button" type="button" hidden>RESET THE WARD <span>↻</span></button>
+          <button id="restart-button" type="button" hidden><span id="restart-label">RESET THE WARD</span><span>↻</span></button>
         </div>
       </section>
     </section>

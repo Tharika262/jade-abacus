@@ -7,10 +7,30 @@
   const breathFill = document.getElementById("breath-fill");
   const message = document.getElementById("game-message");
   const restartButton = document.getElementById("restart-button");
+  const restartLabel = document.getElementById("restart-label");
   const startButton = document.getElementById("start-button");
   const startPanel = document.getElementById("start-panel");
   const playPanel = document.getElementById("play-panel");
   const headerStatus = document.getElementById("header-status").querySelector("span");
+  const pauseButton = document.getElementById("pause-button");
+  const pauseOverlay = document.getElementById("pause-overlay");
+  const resumeButton = document.getElementById("resume-button");
+  const gameShell = document.querySelector(".game-shell");
+
+  const GAME_STATE = Object.freeze({
+    START: "START",
+    PLAYING: "PLAYING",
+    LEVEL_COMPLETE: "LEVEL-COMPLETE",
+    GAME_OVER: "GAME-OVER",
+    PAUSED: "PAUSED"
+  });
+  const VALID_TRANSITIONS = Object.freeze({
+    [GAME_STATE.START]: [GAME_STATE.PLAYING],
+    [GAME_STATE.PLAYING]: [GAME_STATE.PAUSED, GAME_STATE.LEVEL_COMPLETE, GAME_STATE.GAME_OVER],
+    [GAME_STATE.LEVEL_COMPLETE]: [GAME_STATE.PLAYING, GAME_STATE.START],
+    [GAME_STATE.GAME_OVER]: [GAME_STATE.PLAYING, GAME_STATE.START],
+    [GAME_STATE.PAUSED]: [GAME_STATE.PLAYING]
+  });
 
   const SIZE = 4;
   const TARGET = 10;
@@ -21,8 +41,7 @@
   let board = [];
   let selected = null;
   let moves = MAX_MOVES;
-  let finished = false;
-  let started = false;
+  let gameState = GAME_STATE.START;
 
   function makeSolvedBoard() {
     return Array.from({ length: SIZE }, (_, row) =>
@@ -30,11 +49,10 @@
     );
   }
 
-  function restart() {
+  function preparePuzzle() {
     board = makeSolvedBoard();
     selected = null;
     moves = MAX_MOVES;
-    finished = false;
 
     let previous = null;
     for (let i = 0; i < 9; i += 1) {
@@ -52,9 +70,6 @@
       swap(choice[0], choice[1]);
       previous = [choice[0], choice[1]];
     }
-
-    updateStatus("Select a bead, then an adjacent bead to shift them.");
-    draw();
   }
 
   function samePair(first, second) {
@@ -80,6 +95,67 @@
     statusText.textContent = text;
   }
 
+  function transitionTo(nextState, statusText) {
+    if (!Object.values(GAME_STATE).includes(nextState)) {
+      throw new Error(`Unknown game state: ${nextState}`);
+    }
+    if (nextState !== gameState && !VALID_TRANSITIONS[gameState].includes(nextState)) {
+      throw new Error(`Invalid game state transition: ${gameState} -> ${nextState}`);
+    }
+
+    gameState = nextState;
+    gameShell.dataset.gameState = gameState;
+    startPanel.hidden = gameState !== GAME_STATE.START;
+    playPanel.hidden = gameState === GAME_STATE.START;
+    restartButton.hidden = gameState === GAME_STATE.START;
+    pauseButton.hidden = gameState !== GAME_STATE.PLAYING;
+    pauseOverlay.hidden = gameState !== GAME_STATE.PAUSED;
+    canvas.classList.toggle("is-preview", gameState === GAME_STATE.START);
+    headerStatus.textContent = {
+      [GAME_STATE.START]: "GARDEN AT REST",
+      [GAME_STATE.PLAYING]: "WARD ACTIVE",
+      [GAME_STATE.LEVEL_COMPLETE]: "WARD SEALED",
+      [GAME_STATE.GAME_OVER]: "THE COUNT CLAIMS YOU",
+      [GAME_STATE.PAUSED]: "TIME SUSPENDED"
+    }[gameState];
+    restartLabel.textContent = gameState === GAME_STATE.LEVEL_COMPLETE ||
+      gameState === GAME_STATE.GAME_OVER ? "PLAY AGAIN" : "RESET THE WARD";
+
+    const messages = {
+      [GAME_STATE.START]: "The garden waits. Enter when you are ready.",
+      [GAME_STATE.PLAYING]: "Select a bead, then an adjacent bead to shift them.",
+      [GAME_STATE.PAUSED]: "The garden holds its breath. Your count will wait.",
+      [GAME_STATE.LEVEL_COMPLETE]: "The lines are quiet. For now, the thing below cannot count you.",
+      [GAME_STATE.GAME_OVER]: "The count has found you. Try another path."
+    };
+    const tone = gameState === GAME_STATE.LEVEL_COMPLETE ? "win" :
+      gameState === GAME_STATE.GAME_OVER ? "loss" : undefined;
+    updateStatus(statusText || messages[gameState], tone);
+    draw();
+
+    if (gameState === GAME_STATE.PAUSED) resumeButton.focus();
+  }
+
+  function startGame() {
+    preparePuzzle();
+    transitionTo(GAME_STATE.PLAYING);
+  }
+
+  function restartGame() {
+    preparePuzzle();
+    transitionTo(GAME_STATE.PLAYING, "A new count begins. Restore every line to ten.");
+  }
+
+  function pauseGame() {
+    selected = null;
+    transitionTo(GAME_STATE.PAUSED);
+  }
+
+  function resumeGame() {
+    transitionTo(GAME_STATE.PLAYING, "The count resumes. Choose a bead to continue.");
+    pauseButton.focus();
+  }
+
   function sums() {
     const rows = board.map((row) => row.reduce((total, value) => total + value, 0));
     const columns = Array.from({ length: SIZE }, (_, col) =>
@@ -95,7 +171,7 @@
   }
 
   function chooseCell(row, col) {
-    if (!started || finished) return;
+    if (gameState !== GAME_STATE.PLAYING) return;
     if (!selected) {
       selected = [row, col];
       updateStatus("Now choose a bead beside it. The ward is listening.");
@@ -122,15 +198,13 @@
     selected = null;
     moves -= 1;
     if (isBalanced()) {
-      finished = true;
-      updateStatus("The lines are quiet. For now, the thing below cannot count you.", "win");
+      transitionTo(GAME_STATE.LEVEL_COMPLETE);
     } else if (moves === 0) {
-      finished = true;
-      updateStatus("The count has found you. Reset the ward and try another path.", "loss");
+      transitionTo(GAME_STATE.GAME_OVER);
     } else {
       updateStatus("The beads shift. Something shifts with them.");
+      draw();
     }
-    draw();
   }
 
   function drawBackground() {
@@ -573,18 +647,11 @@
     const cell = pointerToCell(event);
     if (cell) chooseCell(cell[0], cell[1]);
   });
-  startButton.addEventListener("click", () => {
-    started = true;
-    startPanel.hidden = true;
-    playPanel.hidden = false;
-    restartButton.hidden = false;
-    headerStatus.textContent = "WARD ACTIVE";
-    canvas.classList.remove("is-preview");
-    restart();
-  });
-  restartButton.addEventListener("click", restart);
+  startButton.addEventListener("click", startGame);
+  pauseButton.addEventListener("click", pauseGame);
+  resumeButton.addEventListener("click", resumeGame);
+  restartButton.addEventListener("click", restartGame);
 
   board = makeSolvedBoard();
-  canvas.classList.add("is-preview");
-  draw();
+  transitionTo(GAME_STATE.START);
 })();
