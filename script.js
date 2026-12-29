@@ -35,12 +35,15 @@
   const SIZE = 4;
   const TARGET = 10;
   const MAX_MOVES = 18;
+  const BEAD_ANIMATION_MS = 220;
   const BOARD = { x: 104, y: 101, cell: 112 };
   const beadColors = ["#6e9a79", "#87aa83", "#a3b789", "#537e68"];
 
   let board = [];
   let selected = null;
   let drag = null;
+  let movementAnimation = null;
+  let animationFrame = null;
   let moves = MAX_MOVES;
   let gameState = GAME_STATE.START;
 
@@ -51,6 +54,7 @@
   }
 
   function preparePuzzle() {
+    clearMovementAnimation();
     board = makeSolvedBoard();
     selected = null;
     drag = null;
@@ -176,7 +180,7 @@
   }
 
   function chooseCell(row, col) {
-    if (gameState !== GAME_STATE.PLAYING) return;
+    if (gameState !== GAME_STATE.PLAYING || movementAnimation) return;
     if (!selected) {
       selected = [row, col];
       updateStatus("Choose a neighboring bead, or drag along a rod or rail.");
@@ -202,16 +206,65 @@
     applyMove(selected, [row, col]);
   }
 
-  function applyMove(from, to) {
+  function applyMove(from, to, draggedPosition) {
+    const fromValue = board[from[0]][from[1]];
+    const toValue = board[to[0]][to[1]];
     swap(from, to);
     selected = null;
     moves -= 1;
+    const fromPosition = draggedPosition || cellCenter(from);
+    animateMovement([
+      { value: fromValue, from: fromPosition, to: cellCenter(to) },
+      { value: toValue, from: cellCenter(to), to: cellCenter(from) }
+    ], [from, to]);
     if (isBalanced()) {
       transitionTo(GAME_STATE.LEVEL_COMPLETE);
     } else if (moves === 0) {
       transitionTo(GAME_STATE.GAME_OVER);
     } else {
       updateStatus("The beads shift. Something shifts with them.");
+      draw();
+    }
+  }
+
+  function cellCenter(cell) {
+    return {
+      x: BOARD.x + cell[1] * BOARD.cell + BOARD.cell / 2,
+      y: BOARD.y + cell[0] * BOARD.cell + BOARD.cell / 2
+    };
+  }
+
+  function clearMovementAnimation() {
+    if (animationFrame !== null) cancelAnimationFrame(animationFrame);
+    animationFrame = null;
+    movementAnimation = null;
+  }
+
+  function animateMovement(beads, blockedCells) {
+    clearMovementAnimation();
+    movementAnimation = {
+      beads,
+      blockedCells,
+      startedAt: null,
+      progress: 0
+    };
+    animationFrame = requestAnimationFrame(stepMovementAnimation);
+  }
+
+  function stepMovementAnimation(timestamp) {
+    if (!movementAnimation) return;
+    if (movementAnimation.startedAt === null) movementAnimation.startedAt = timestamp;
+    const linearProgress = Math.min(1, (timestamp - movementAnimation.startedAt) / BEAD_ANIMATION_MS);
+    movementAnimation.progress = linearProgress < .5
+      ? 4 * linearProgress * linearProgress * linearProgress
+      : 1 - Math.pow(-2 * linearProgress + 2, 3) / 2;
+    draw();
+
+    if (linearProgress < 1) {
+      animationFrame = requestAnimationFrame(stepMovementAnimation);
+    } else {
+      movementAnimation = null;
+      animationFrame = null;
       draw();
     }
   }
@@ -735,14 +788,25 @@
     drawTabletRails();
     for (let row = 0; row < SIZE; row += 1) {
       for (let col = 0; col < SIZE; col += 1) {
+        const isAnimating = movementAnimation && movementAnimation.blockedCells.some(
+          ([blockedRow, blockedCol]) => blockedRow === row && blockedCol === col
+        );
         const isDragging = drag && drag.from[0] === row && drag.from[1] === col;
-        if (isDragging) continue;
+        if (isAnimating || isDragging) continue;
 
         const x = BOARD.x + col * BOARD.cell + BOARD.cell / 2;
         const y = BOARD.y + row * BOARD.cell + BOARD.cell / 2;
         const isSelected = selected && selected[0] === row && selected[1] === col;
-        drawBead(row, col, x, y, Boolean(isSelected));
+        drawBead(x, y, Boolean(isSelected), board[row][col]);
       }
+    }
+
+    if (movementAnimation) {
+      movementAnimation.beads.forEach((bead) => {
+        const x = bead.from.x + (bead.to.x - bead.from.x) * movementAnimation.progress;
+        const y = bead.from.y + (bead.to.y - bead.from.y) * movementAnimation.progress;
+        drawBead(x, y, true, bead.value);
+      });
     }
 
     if (drag) {
@@ -756,12 +820,11 @@
         ctx.lineWidth = 2;
         ctx.stroke();
       }
-      drawBead(drag.from[0], drag.from[1], drag.x, drag.y, true);
+      drawBead(drag.x, drag.y, true, board[drag.from[0]][drag.from[1]]);
     }
   }
 
-  function drawBead(row, col, x, y, isSelected) {
-    const value = board[row][col];
+  function drawBead(x, y, isSelected, value) {
     const radius = 25 + value * 1.25;
     const bead = ctx.createRadialGradient(x - 9, y - 11, 2, x, y, radius);
     bead.addColorStop(0, "#e0e0b0");
@@ -826,6 +889,10 @@
     return [row, col];
   }
 
+  function clamp(value, minimum, maximum) {
+    return Math.max(minimum, Math.min(maximum, value));
+  }
+
   function updateDrag(event) {
     const point = pointerToPoint(event);
     const deltaX = point.x - drag.startX;
@@ -838,15 +905,19 @@
       updateStatus("Slide along a rail or rod, then release to place the bead.");
     }
 
+    const minX = BOARD.x + BOARD.cell / 2;
+    const maxX = BOARD.x + (SIZE - .5) * BOARD.cell;
+    const minY = BOARD.y + BOARD.cell / 2;
+    const maxY = BOARD.y + (SIZE - .5) * BOARD.cell;
     if (drag.axis === "row") {
-      drag.x = point.x;
+      drag.x = clamp(point.x - drag.offsetX, minX, maxX);
       drag.y = BOARD.y + drag.from[0] * BOARD.cell + BOARD.cell / 2;
     } else if (drag.axis === "column") {
       drag.x = BOARD.x + drag.from[1] * BOARD.cell + BOARD.cell / 2;
-      drag.y = point.y;
+      drag.y = clamp(point.y - drag.offsetY, minY, maxY);
     } else {
-      drag.x = point.x;
-      drag.y = point.y;
+      drag.x = clamp(point.x - drag.offsetX, minX, maxX);
+      drag.y = clamp(point.y - drag.offsetY, minY, maxY);
     }
 
     drag.target = drag.moved ? nearestCell(drag.x, drag.y) : drag.from;
@@ -860,18 +931,24 @@
   }
 
   canvas.addEventListener("pointerdown", (event) => {
-    if (gameState !== GAME_STATE.PLAYING || drag || event.button !== 0) return;
+    if (gameState !== GAME_STATE.PLAYING || movementAnimation || drag || event.button !== 0) return;
     const point = pointerToPoint(event);
     const cell = cellAtPoint(point.x, point.y);
     if (!cell) return;
+    const center = cellCenter(cell);
+    const hitX = (point.x - center.x) / 44;
+    const hitY = (point.y - center.y) / 40;
+    if (hitX * hitX + hitY * hitY > 1) return;
     event.preventDefault();
     drag = {
       pointerId: event.pointerId,
       from: cell,
       startX: point.x,
       startY: point.y,
-      x: point.x,
-      y: point.y,
+      offsetX: point.x - center.x,
+      offsetY: point.y - center.y,
+      x: center.x,
+      y: center.y,
       target: cell,
       axis: null,
       moved: false,
@@ -896,19 +973,31 @@
     if (!completedDrag.moved) {
       chooseCell(completedDrag.from[0], completedDrag.from[1]);
     } else if (completedDrag.valid) {
-      applyMove(completedDrag.from, completedDrag.target);
+      applyMove(completedDrag.from, completedDrag.target, {
+        x: completedDrag.x,
+        y: completedDrag.y
+      });
     } else {
       selected = null;
       updateStatus("Slide at least one place along the same rod or rail.");
-      draw();
+      animateMovement([{
+        value: board[completedDrag.from[0]][completedDrag.from[1]],
+        from: { x: completedDrag.x, y: completedDrag.y },
+        to: cellCenter(completedDrag.from)
+      }], [completedDrag.from]);
     }
   });
 
   function cancelDrag(event) {
     if (!drag || drag.pointerId !== event.pointerId) return;
+    const canceledDrag = drag;
     drag = null;
     canvas.style.cursor = "grab";
-    draw();
+    animateMovement([{
+      value: board[canceledDrag.from[0]][canceledDrag.from[1]],
+      from: { x: canceledDrag.x, y: canceledDrag.y },
+      to: cellCenter(canceledDrag.from)
+    }], [canceledDrag.from]);
   }
 
   canvas.addEventListener("pointercancel", cancelDrag);
